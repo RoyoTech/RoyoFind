@@ -1,0 +1,10 @@
+[package]
+name = "royofind"
+version = "0.1.0"
+edition = "2021"
+description = "Buscador de archivos nativo para Windows"
+publish = false
+
+[[bin]]
+name = "busca"
+path = "src/main.rs"

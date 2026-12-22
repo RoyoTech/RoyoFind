@@ -1,0 +1,21 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Estado local de Pi Engineering Team (worktrees de trabajo)
+/.pi/engineering-team/worktrees/
+/.pi/engineering-team/runs/
+
+# Índices y artefactos locales de RoyoFind
+*.idx
+*.idx.tmp
+*.idx.old
+content.manifest
+docs/bench/local-*.json
+
+# Editores / temporales
+.idea/
+.vscode/
+*.swp
+*.tmp

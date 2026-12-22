@@ -1,0 +1,22 @@
+{
+  "commands": [
+    {
+      "name": "fmt",
+      "command": "scripts\\verify.cmd",
+      "args": ["fmt", "--check"],
+      "timeoutMs": 120000
+    },
+    {
+      "name": "clippy",
+      "command": "scripts\\verify.cmd",
+      "args": ["clippy", "--all-targets", "--", "-D", "warnings"],
+      "timeoutMs": 600000
+    },
+    {
+      "name": "test",
+      "command": "scripts\\verify.cmd",
+      "args": ["test"],
+      "timeoutMs": 600000
+    }
+  ]
+}
