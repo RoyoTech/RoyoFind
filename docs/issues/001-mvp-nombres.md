@@ -1,5 +1,9 @@
 # Issue #1 — MVP v1: buscador de archivos RoyoFind (índice de nombres, CLI, watcher y GUI mínima)
 
+> **Sustituida por la issue #3 (rev. 4).** El contrato vigente de la misión 1 es
+> [`003-mvp-rev4.md`](003-mvp-rev4.md) (17 criterios de aceptación). Este documento se
+> conserva como antecedente histórico del primer contrato (10 criterios).
+
 **Title:** MVP v1: buscador de archivos RoyoFind (índice de nombres, CLI, watcher y GUI mínima)
 
 **Labels:** `status:ready`, `priority:high`

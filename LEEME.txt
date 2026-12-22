@@ -1,0 +1,73 @@
+﻿RoyoFind 1.0.0 — buscador de archivos por nombre para Windows
+=============================================================
+
+QUÉ ES
+------
+RoyoFind encuentra archivos por su nombre en tu equipo sin usar Windows Search,
+sin nube y sin instalar nada más. Indexa los nombres de los archivos de tu perfil
+de usuario (sin AppData) y de las carpetas extra que configures, y los busca al
+instante desde una ventana en español o desde la línea de comandos.
+
+CÓMO INICIAR
+------------
+1. Descomprime este zip en una carpeta cualquiera (por ejemplo Documentos\RoyoFind).
+2. Haz doble clic en busca.exe (sin argumentos). Se abre la ventana «RoyoFind».
+3. Escribe en el campo de búsqueda; los resultados aparecen mientras escribes.
+   - Doble clic, Intro o el botón «Abrir» abre el archivo seleccionado.
+   - «Carpeta» abre el Explorador en la carpeta del archivo.
+   - Esc limpia la búsqueda; las flechas ↑/↓ recorren los resultados.
+   - Pestañas: Todo, PDF, Word y Texto.
+
+También se puede usar sin ventana, desde el símbolo del sistema:
+   busca.exe indexar                Reconstruye el índice de nombres
+   busca.exe vigilar                Mantiene el índice al día en segundo plano
+   busca.exe estado                 Muestra raíces, registros, generación y tamaño
+   busca.exe informe 2024 ext:pdf   Busca archivos (opciones: --json, --solo-rutas,
+                                    --exacto; filtros ext:, tamano:, fecha:, ruta:)
+
+REQUISITOS
+----------
+- Windows 10 o Windows 11, 64 bits (x86_64).
+- No requiere Rust ni el redistribuible de Visual C++: el ejecutable es autónomo.
+- No requiere permisos de administrador. No usa instalador: es portable.
+
+PRIMER ARRANQUE
+---------------
+La primera vez no existe índice: RoyoFind lo crea automáticamente en segundo
+plano (la ventana sigue respondiendo y muestra el progreso). Según el tamaño del
+perfil puede tardar unos segundos o hasta un par de minutos; la búsqueda queda
+disponible al terminar. A partir de ahí la apertura es inmediata y, mientras la
+ventana está abierta, RoyoFind vigila los cambios para mantener el índice al día.
+
+DÓNDE SE GUARDA TODO
+--------------------
+- Índice: %LOCALAPPDATA%\RoyoFind\  (names.idx y, si hay cambios recientes,
+  names.delta). Puede borrarse en cualquier momento: se reconstruye al arrancar.
+- Configuración opcional: %APPDATA%\RoyoFind\config.toml (raíces extra,
+  exclusiones y extensiones). Si no existe, se usan los valores por defecto.
+
+PRIVACIDAD
+----------
+Todo es local. RoyoFind no usa red, no envía telemetría, no pide credenciales y
+no lee el contenido de tus archivos: solo guarda rutas, nombres, tamaño y fecha
+de modificación. Tampoco abre ni descarga archivos en la nube (OneDrive, Dropbox)
+durante la indexación; si vas a abrir uno que no esté descargado, se avisa antes.
+Por defecto no indexa AppData, .git, node_modules, target, cachés ni papelera.
+
+LIMITACIONES DE ESTA VERSIÓN (v1.0.0)
+-------------------------------------
+- La búsqueda es SOLO por nombre de archivo y carpeta, no por el contenido de
+  documentos (PDF, Word, texto). La búsqueda en contenido llegará en una versión
+  posterior.
+- Solo se indexan unidades locales del perfil y las raíces extra que configures
+  en config.toml; no unidades de red ni carpetas de sistema.
+- La ventana no permite editar raíces ni exclusiones: se hace en config.toml.
+- No hay icono en la bandeja del sistema ni arranque automático con Windows: la
+  vigilancia se activa mientras busca.exe está abierto.
+- La aproximación de nombres (erratas) es opcional (opción --difuso en la CLI) y
+  nunca se mezcla en el modo exacto.
+
+CÓDIGOS DE SALIDA DE LA CLI
+---------------------------
+0 Éxito o búsqueda con resultados · 1 Búsqueda sin coincidencias o sin índice ·
+2 Error de uso o de datos.
