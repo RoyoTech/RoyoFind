@@ -14,6 +14,18 @@ La interfaz está pensada para que cualquier persona del equipo pueda usarla sin
 
 No necesitas saber de informática: sin terminal, sin instalar programas, sin permisos de administrador. Solo Windows 10 u 11 de 64 bits.
 
+### Si Windows te muestra una pantalla azul («Windows protegió tu PC»)
+
+No te asustes: es normal. Windows avisa así con cualquier programa nuevo que no lleva una firma comercial (firmar un programa cuesta dinero, y RoyoFind es gratis). **No significa que tenga un virus**: todo el código está publicado en este mismo repositorio para que cualquiera pueda revisarlo.
+
+Para abrirlo, solo la primera vez:
+
+1. En la ventana azul, pulsa **«Más información»**.
+2. Pulsa el botón **«Ejecutar de todas formas»**.
+3. Si Windows pregunta «¿Permitir que esta aplicación haga cambios?», pulsa **Sí**.
+
+A partir de ahí, ya podrás abrir RoyoFind con doble clic como siempre, sin avisos.
+
 El enlace directo es: https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip
 
 ## Así se ve RoyoFind y cómo se busca

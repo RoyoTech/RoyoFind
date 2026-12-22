@@ -302,3 +302,131 @@ Nota: la búsqueda literal de los nombres genéricos de patrón (`token`, `secre
 - El SHA del propio commit de evidencia no puede escribirse dentro de sí mismo; se informa en la evidencia de la misión (`submit_build`) y en `git log --oneline -2 origin/main`.
 - `git push origin main` → `origin/main` actualizado; árbol limpio salvo los artefactos ignorados (`/RoyoFind-v*-win64.zip`, `/dist/`, `/target/`).
 - `RoyoFind-v1.0.0-win64.zip` sigue presente en la raíz del proyecto como artefacto local ignorado por git y como asset del Release v1.0.0.
+
+## 10. Aviso de Windows SmartScreen explicado al primer arranque (run-20261222-748eaf4b)
+
+**Fecha de la sesión:** 2026-12-22 (17:00–17:20 UTC).
+**Misión:** run-20261222-748eaf4b — explicar en lenguaje sencillo y bien visible la pantalla azul «Windows protegió tu PC» que Windows puede mostrar al ejecutar `busca.exe` por primera vez, regenerar el paquete portable con el `LEEME.txt` actualizado, sustituir el asset del Release v1.0.0 y anteponer el mismo aviso a las notas del release. Checkout principal sobre `main`, **sin worktree**, partiendo de `01d45ee3166ad5cce6aeeb794594ffc272977e9c` (`HEAD == origin/main`). Autorización expresa del owner para commit+push a `main` y para actualizar (`--clobber`) el asset y las notas del Release v1.0.0. **Sin cambios funcionales de código**: solo se tocan `README.md`, `LEEME.txt` y este documento (además del asset y del cuerpo del Release v1.0.0).
+
+### 10.1 Motivo
+
+Al ejecutar el `busca.exe` descargado, Windows muestra la pantalla azul «Windows protegió tu PC» y el owner temía que los compañeros se asustaran. El motivo es que el ejecutable es nuevo y **no lleva firma comercial Authenticode**: SmartScreen desconfía de los binarios nuevos sin firma ni reputación, y firmar con un certificado EV cuesta dinero, algo no viable para un proyecto gratuito. La mitigación honesta es explicar el aviso en lenguaje para gente común y recordar que todo el código está publicado en este mismo repositorio para que cualquiera pueda revisarlo. El owner ya pulsó «ejecutar» y la aplicación funcionó con normalidad: el aviso es preventivo y **no significa que tenga un virus**.
+
+### 10.2 Textos insertados
+
+| Archivo | Cambio | Diff |
+| --- | --- | --- |
+| `README.md` | Nuevo apartado `### Si Windows te muestra una pantalla azul («Windows protegió tu PC»)` dentro de la sección de descarga, justo después de los 3 pasos y de la nota de requisitos: es normal con cualquier programa nuevo sin firma comercial (firmar cuesta dinero y RoyoFind es gratis), **no significa que tenga un virus** (código publicado en el repositorio) y los pasos exactos: «Más información» → «Ejecutar de todas formas» → «Sí» si Windows pregunta por permisos, solo la primera vez; después se abre con doble clic como siempre. | +12 líneas, 0 eliminadas |
+| `LEEME.txt` | Bloque corto `SI WINDOWS TE MUESTRA «Windows protegió tu PC»:` al principio, justo tras la cabecera `DESCARGA OFICIAL` y antes de `QUÉ ES`: es normal (programa nuevo sin firma comercial; RoyoFind es gratis y su código está abierto en GitHub), no es un virus, «Más información» → «Ejecutar de todas formas» (solo la primera vez) y «Sí» si pregunta por permisos; después, doble clic en `busca.exe` como siempre. BOM UTF-8 y CRLF conservados; el resto del léeme queda intacto. | +3 líneas, 0 eliminadas |
+| Notas del Release v1.0.0 | Párrafo antepuesto al cuerpo actual con el mismo aviso en versión de release («¿Windows te muestra la pantalla azul «Windows protegió tu PC»? Es normal.», no es un virus, pasos «Más información» → «Ejecutar de todas formas» y «Sí» si pide permisos, y cierre «Después ya se abre con doble clic en `busca.exe` como siempre.»), seguido de un separador `---` y del **cuerpo previo íntegro** (603 caracteres UTF-8, recuperado con `gh release view --json body` antes de editar y comprobado como subcadena del cuerpo nuevo). | cuerpo 603 → 1.142 caracteres |
+
+Texto insertado en `README.md` (literal):
+
+```text
+### Si Windows te muestra una pantalla azul («Windows protegió tu PC»)
+
+No te asustes: es normal. Windows avisa así con cualquier programa nuevo que no lleva una firma comercial (firmar un programa cuesta dinero, y RoyoFind es gratis). **No significa que tenga un virus**: todo el código está publicado en este mismo repositorio para que cualquiera pueda revisarlo.
+
+Para abrirlo, solo la primera vez:
+
+1. En la ventana azul, pulsa **«Más información»**.
+2. Pulsa el botón **«Ejecutar de todas formas»**.
+3. Si Windows pregunta «¿Permitir que esta aplicación haga cambios?», pulsa **Sí**.
+
+A partir de ahí, ya podrás abrir RoyoFind con doble clic como siempre, sin avisos.
+```
+
+Texto insertado en `LEEME.txt` (literal):
+
+```text
+SI WINDOWS TE MUESTRA «Windows protegió tu PC»:
+Es normal: Windows avisa así con los programas nuevos sin firma comercial (RoyoFind es gratis y su código está abierto en GitHub). No es un virus. Pulsa «Más información» → «Ejecutar de todas formas» (solo la primera vez) y luego «Sí» si pregunta por permisos. Después abre con doble clic en busca.exe como siempre.
+```
+
+### 10.3 Intento de captura del aviso real: **no se obtuvo** (no se fabricó ninguna imagen)
+
+Intento acotado dentro del presupuesto de la misión. **Resultado: el aviso de SmartScreen no apareció en esta máquina de desarrollo**, por lo que **no existe `docs/img/windows-aviso-smartscreen.png`**, el README no incrusta ninguna imagen en el apartado nuevo y se deja solo el texto. No se ha generado, editado ni simulado ninguna captura.
+
+Qué se hizo, en orden:
+
+| Paso | Resultado |
+| --- | --- |
+| `gh release download v1.0.0 --repo RoyoTech/RoyoFind --pattern RoyoFind-v1.0.0-win64.zip --dir <temporal>` (temporal ignorado por git dentro de `dist\`) | exit 0; zip del release descargado (2.801.502 bytes, el asset anterior a esta sesión) |
+| Comprobación de la marca MOTW (`Get-Item -Stream *`) sobre el zip descargado y sobre `busca.exe` ya extraído | **sin** flujo `Zone.Identifier`: la descarga con `gh` no escribe MOTW (solo la escriben navegadores/BITS) |
+| Reproducción de la condición real de un navegador: flujo `Zone.Identifier` estándar en `busca.exe` con `[ZoneTransfer]`, `ZoneId=3`, `HostUrl=https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip` | escrito y releído OK |
+| Lanzamiento 1: `Start-Process busca.exe` (ShellExecute) con entorno aislado y sondeo de ventanas nuevas durante 25–30 s (proceso, clase, título, tamaño) | la ventana `[RoyoFind]` (clase `Window Class`, 992×718) aparece directamente desde `busca.exe`; **ningún** diálogo de SmartScreen (sin proceso ni clase de diálogo azul, sin título «protegió»/«protected») |
+| Lanzamiento 2 (equivalente al doble clic): `explorer.exe "<ruta>\busca.exe"` con el MOTW ya verificado y observación de 15 s | `busca.exe` arranca directamente (pid nuevo, ventana `RoyoFind`); `smartscreen.exe` en ejecución sin ventana ni diálogo; sin aviso azul |
+| Estado de SmartScreen/Defender de la máquina | `WinDefend`, `wscsvc` y `smartscreen.exe` activos; valores `SmartScreenEnabled` vacíos (sin política forzada); sin eventos en `Microsoft-Windows-AppRep/Operational` (ese registro no existe en el equipo) |
+| Cierre y limpieza | instancias de `busca` cerradas; temporal de descarga/extracción eliminado; sin cambios en el repositorio por este intento |
+
+Interpretación honesta: en esta máquina la reputación/huella del binario ya se conoce (se compiló aquí y el propio owner ya lo ejecutó) o SmartScreen de este equipo no muestra el diálogo, así que el aviso **no es reproducible aquí**. No se ha podido obtener una captura real del diálogo azul; no se ha fabricado ninguna imagen. El apartado del README describe la pantalla únicamente con texto.
+
+### 10.4 Paquete regenerado
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1` sobre `main` = `01d45ee` (compilación release `cargo build --release --locked`, `Finished release profile [optimized] target(s) in 1.31s`). Exit 0; el propio script reextrae el zip y compara SHA256.
+
+| Artefacto | Tamaño | SHA256 |
+| --- | --- | --- |
+| `RoyoFind-v1.0.0-win64.zip` (raíz del proyecto) | 2.801.708 bytes | `85591BB25150007F572D3477A2AC994F7477A405846A5453AF8B4741C5A9952A` |
+| `busca.exe` (extraído del zip / `dist\RoyoFind-v1.0.0-win64\busca.exe`) | 6.135.808 bytes | `819D84D4F35FB4A59791FC5AC75CC1167CD09E441F1B83F75D76FF515DCDF6D8` (sin cambios: no se tocó código) |
+| `LEEME.txt` (extraído del zip = raíz del repo) | 4.530 bytes | `E111415324EA279266F5F56852449BCF8FCA2372A1B0D36B21B534D906D1F893` (antes 4.144 B / `42F720F7…`) |
+
+**Lista exacta de entradas del zip** (recomputada en esta sesión; 2 entradas en la raíz, sin carpetas):
+
+```
+entry: busca.exe  6135808 bytes
+entry: LEEME.txt     4530 bytes
+```
+
+El `LEEME.txt` extraído del zip tiene el mismo SHA256 que el `LEEME.txt` versionado en la raíz (`E1114153…`): el paquete lleva ya el aviso de SmartScreen. El zip cambia de tamaño y hash respecto de la sesión anterior (2.801.502 B, `C3CA5542…`) porque cambia el contenido de `LEEME.txt` y porque `Compress-Archive` no es reproducible byte a byte.
+
+**Smoke del `busca.exe` extraído del zip** en un directorio temporal aislado dentro de `dist\` (ignorado por git), con `ROYOFIND_LOCALAPPDATA`, `ROYOFIND_APPDATA` y `ROYOFIND_PERFIL` apuntando a ese temporal (**nunca el perfil real**):
+
+| Comando | Exit | stdout | stderr |
+| --- | --- | --- | --- |
+| `busca.exe --version` | 0 | `RoyoFind 1.0.0 (busca)` | (vacío) |
+
+El temporal del smoke se eliminó al terminar. Nota: durante el intento de captura (10.3), el lanzamiento vía `explorer.exe` hereda el entorno del Explorador y la aplicación escribió en el directorio de datos real del equipo (`%LOCALAPPDATA%\RoyoFind`, preexistente en la máquina desde antes de esta sesión); no afecta al repositorio ni al paquete.
+
+### 10.5 Release v1.0.0 actualizado
+
+| Comando | Resultado |
+| --- | --- |
+| `gh release upload v1.0.0 RoyoFind-v1.0.0-win64.zip --repo RoyoTech/RoyoFind --clobber` | exit 0 |
+| `gh release edit v1.0.0 --repo RoyoTech/RoyoFind --notes-file <archivo de notas>` | exit 0; cuerpo previo recuperado con `gh release view --json body` y conservado íntegro |
+| `gh release view v1.0.0 --repo RoyoTech/RoyoFind --json assets,body,url` | asset `RoyoFind-v1.0.0-win64.zip`, 2.801.708 bytes, `digest: sha256:85591bb25150007f572d3477a2ac994f7477a405846a5453af8b4741c5a9952a`; el cuerpo empieza por el aviso de SmartScreen y contiene el cuerpo anterior |
+
+| Dato | Valor |
+| --- | --- |
+| Release (URL) | https://github.com/RoyoTech/RoyoFind/releases/tag/v1.0.0 |
+| Asset (descarga directa) | https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip |
+| Asset — id / creado | `RA_kwDOWdZKSc43AcE8` / 2026-12-22T17:10:32Z |
+| SHA256 del zip local | `85591BB25150007F572D3477A2AC994F7477A405846A5453AF8B4741C5A9952A` |
+| Digest del asset (API de GitHub) | `sha256:85591bb25150007f572d3477a2ac994f7477a405846a5453af8b4741c5a9952a` — **coincide** con el SHA256 del zip local |
+| Tamaño local / tamaño del asset | 2.801.708 / 2.801.708 bytes — **coincide** |
+
+### 10.6 Verificación y commit de evidencia
+
+| Comando | Resultado |
+| --- | --- |
+| `scripts\verify.cmd fmt --check` | OK, exit 0 (sin diferencias) |
+| `scripts\verify.cmd clippy --all-targets -- -D warnings` | OK, exit 0, 0 avisos (`Finished dev profile [unoptimized + debuginfo] target(s) in 0.77s`) |
+| `scripts\verify.cmd test` | OK, exit 0: **37 tests, 0 fallos** (29 unitarios + 1 bench + 4 CLI + 3 watcher) |
+
+- Commit de evidencia en `main`: `docs: explicar el aviso de Windows SmartScreen al primer arranque` (solo `README.md`, `LEEME.txt` y `docs/entrega-final-v1.md`; no hay `docs/img/windows-aviso-smartscreen.png` porque la captura no se obtuvo). Sin atribución de IA y sin cambios funcionales de código. Padre: `01d45ee3166ad5cce6aeeb794594ffc272977e9c`.
+- El SHA del propio commit de evidencia no puede escribirse dentro de sí mismo; se informa en la evidencia de la misión (`submit_build`) y en `git log --oneline -2 origin/main`.
+- `git push origin main` → `origin/main` actualizado; árbol limpio salvo los artefactos ignorados (`/RoyoFind-v*-win64.zip`, `/dist/`, `/target/`).
+- `RoyoFind-v1.0.0-win64.zip` en la raíz del proyecto es el nuevo (SHA256 `85591BB2…`, 2.801.708 bytes), el mismo que el asset publicado.
+
+### 10.7 Barrido de sanitización de los archivos tocados
+
+| Comprobación | Resultado |
+| --- | --- |
+| Rutas de perfil de usuario (prefijo de disco seguido de la carpeta de usuarios, con barra o contrabarra) en `README.md`, `LEEME.txt` y `docs/entrega-final-v1.md` | 0 coincidencias |
+| Nombre de usuario local del equipo de desarrollo | 0 coincidencias |
+| Rutas absolutas con prefijo de disco fuera de las URL `https://` | 0 coincidencias |
+| Credenciales reales (tokens de GitHub con valor, claves de nube con valor, bloques de clave privada, asignaciones de credenciales con valor) | 0 coincidencias |
+| Correos electrónicos | 0 coincidencias |
+| URL públicas (`github.com/RoyoTech/RoyoFind/...`) | Correctas y esperadas (enlace de descarga y `HostUrl` documentado) |
+
+Nota: la búsqueda literal de los nombres genéricos de patrón (`token`, `secret`, `password`, `api_key`, `bearer`, `ghp_`/`gho_`/`ghs_`/`github_pat_`/`AKIA`) solo devuelve las filas de la tabla 8.4 y la nota del apartado 9.4 (más esta nota), que los enumeran como texto de la comprobación; no hay ningún valor asociado ni ninguna credencial real en los tres archivos. Las URL públicas de GitHub (`https://github.com/RoyoTech/RoyoFind/...`) son correctas y esperadas.
