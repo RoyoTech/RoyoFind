@@ -216,3 +216,89 @@ Verificación posterior al saneado sobre `docs/entrega-final-v1.md`: 0 coinciden
 - `dist\` y `target\` (también ignorados) existen solo como restos locales de compilación y empaquetado.
 - `scripts\verify.cmd fmt --check` (exit 0), `scripts\verify.cmd clippy --all-targets -- -D warnings` (exit 0, 0 avisos, `Finished dev profile … in 34.48s`) y `scripts\verify.cmd test` (exit 0: **37 tests, 0 fallos** — 29 unitarios + 1 bench + 4 CLI + 3 watcher) en verde sobre el árbol que incluye este documento (mismos resultados que la sección 3).
 - Commit de evidencia en `main`: `docs: evidencia de entrega final v1.0.0 y release`, publicado con `git push origin main`. Sin atribución de IA y sin cambios funcionales de código.
+
+## 9. Enlace de descarga visible y asset actualizado (run-20261222-3ded7409)
+
+**Fecha de la sesión:** 2026-12-22 (16:33–16:50 UTC).
+**Misión:** run-20261222-3ded7409 — enlace de descarga directo y bien visible en la portada del repositorio (`README.md`) y al principio de `LEEME.txt`, regeneración del paquete portable con el léeme actualizado, sustitución del asset del Release v1.0.0 y registro de la evidencia. Checkout principal sobre `main`, **sin worktree**, partiendo de `63685027366301ea15a3010bf6ca2d2d5bd7a645` (`HEAD == origin/main`). Autorización expresa del owner para commit+push a `main` y para actualizar (`--clobber`) el asset del Release v1.0.0. **Sin cambios funcionales de código**: solo se tocan `README.md`, `LEEME.txt` y este documento.
+
+### 9.1 Cambios de documentación
+
+| Archivo | Cambio | Diff |
+| --- | --- | --- |
+| `README.md` | Nueva sección `## Descarga gratuita para Windows — sin instalar nada` insertada tras la introducción y **antes** de `## Estado`: enlace destacado `👉 [Descarga RoyoFind v1.0.0 aquí](…)`, 3 pasos numerados (descargar el zip → descomprimirlo en cualquier carpeta → doble clic en `busca.exe`), aviso de que no hace falta saber de informática (sin terminal, sin instalar programas, sin permisos de administrador; solo Windows 10 u 11 de 64 bits) y el enlace directo en texto plano. | +12 líneas, 0 eliminadas |
+| `LEEME.txt` | Cabecera `DESCARGA OFICIAL (para compartir o volver a descargar):` insertada al principio, justo tras la línea de título y antes de `QUÉ ES`, con la URL del zip y la nota «si ya tienes este archivo entre manos, ya lo tienes descargado: descomprime y haz doble clic en busca.exe». Resto del léeme intacto (BOM UTF-8 y CRLF conservados). | +4 líneas, 0 eliminadas |
+
+URL del enlace (idéntica en ambos archivos): https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip
+
+### 9.2 Paquete regenerado
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1` sobre `main` = `6368502` (compilación release `cargo build --release --locked`; `rustc 1.97.1` / `cargo 1.97.1`, host `x86_64-pc-windows-msvc`). Exit 0; el propio script reextrae el zip y compara SHA256.
+
+| Artefacto | Tamaño | SHA256 |
+| --- | --- | --- |
+| `RoyoFind-v1.0.0-win64.zip` (raíz del proyecto) | 2.801.502 bytes | `C3CA5542B2191CBAA944A8578708A39A48B04CCE8952B516F5573A51498C9B65` |
+| `busca.exe` (extraído del zip / `dist\RoyoFind-v1.0.0-win64\busca.exe`) | 6.135.808 bytes | `819D84D4F35FB4A59791FC5AC75CC1167CD09E441F1B83F75D76FF515DCDF6D8` |
+| `LEEME.txt` (extraído del zip / raíz del repo) | 4.144 bytes | `42F720F7A673F61F57BA09B025F8F9C6DE6CD3BDD0A972841C3BE43DE6B47F67` |
+
+**Lista exacta de entradas del zip** (`System.IO.Compression.ZipFile::OpenRead`, recomputada en esta sesión; 2 entradas en la raíz, sin carpetas):
+
+```
+entry: busca.exe  6135808 bytes
+entry: LEEME.txt     4144 bytes
+```
+
+El `LEEME.txt` extraído del zip tiene el mismo SHA256 que el `LEEME.txt` versionado en la raíz (`42F720F7…`): el paquete lleva ya la cabecera de descarga.
+
+**Smoke del `busca.exe` extraído del zip** en un directorio temporal aislado (`%TEMP%\rofind-smoke-*`) con el entorno aislado (`ROYOFIND_LOCALAPPDATA`, `ROYOFIND_APPDATA`, `ROYOFIND_PERFIL` apuntando a ese temporal; **nunca el perfil real**):
+
+| Comando | Exit | stdout | stderr |
+| --- | --- | --- | --- |
+| `busca.exe --version` | 0 | `RoyoFind 1.0.0 (busca)` | (vacío) |
+
+Tras el smoke, `%LOCALAPPDATA%\RoyoFind` real no existe (perfil real intacto) y el temporal se eliminó.
+
+**No reproducibilidad byte a byte:** el `busca.exe` de esta sesión (6.135.808 B, SHA256 `819D84D4…`) coincide con el de run-20261222-16aef46a, pero el zip (2.801.502 B, SHA256 `C3CA5542…`) difiere del anterior (2.801.380 B, `59AA6DA9…`): cambia el contenido de `LEEME.txt` (4.144 B frente a 3.888 B) y `Compress-Archive` no es reproducible byte a byte.
+
+### 9.3 Release v1.0.0 actualizado
+
+| Comando | Resultado |
+| --- | --- |
+| `gh release upload v1.0.0 RoyoFind-v1.0.0-win64.zip --repo RoyoTech/RoyoFind --clobber` | exit 0 |
+| `gh release view v1.0.0 --repo RoyoTech/RoyoFind --json url,assets` | asset `RoyoFind-v1.0.0-win64.zip`, 2.801.502 bytes, `digest: sha256:c3ca5542b2191cbaa944a8578708a39a48b04cce8952b516f5573a51498c9b65` |
+| `gh release edit v1.0.0 --repo RoyoTech/RoyoFind --notes-file …` | exit 0; cuerpo previo recuperado con `--json body` y conservado íntegro |
+
+| Dato | Valor |
+| --- | --- |
+| Release (URL) | https://github.com/RoyoTech/RoyoFind/releases/tag/v1.0.0 |
+| Asset (descarga directa) | https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip |
+| Asset — id / creado | `RA_kwDOWdZKSc42_5Mz` / 2026-12-22T16:40:34Z |
+| SHA256 del zip local (recomputado) | `C3CA5542B2191CBAA944A8578708A39A48B04CCE8952B516F5573A51498C9B65` |
+| Digest del asset (API de GitHub) | `sha256:c3ca5542b2191cbaa944a8578708a39a48b04cce8952b516f5573a51498c9b65` — **coincide** con el SHA256 del zip local |
+
+El cuerpo del release conserva las notas anteriores y ahora empieza por `Descarga directa del zip: https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip`.
+
+### 9.4 Barrido de sanitización de los 3 archivos tocados
+
+| Comprobación | Resultado |
+| --- | --- |
+| Rutas de perfil de usuario (prefijo de disco seguido de la carpeta de usuarios, con barra o contrabarra) en `README.md`, `LEEME.txt` y `docs/entrega-final-v1.md` | 0 coincidencias |
+| Nombre de usuario local del equipo de desarrollo | 0 coincidencias |
+| Rutas absolutas con prefijo de disco (excluyendo las URL `https://`) | 0 coincidencias |
+| Credenciales reales (tokens de GitHub con valor, claves de nube con valor, bloques de clave privada, asignaciones de credenciales con valor) | 0 coincidencias |
+| Correos electrónicos | 0 coincidencias |
+
+Nota: la búsqueda literal de los nombres genéricos de patrón (`token`, `secret`, `password`, `api_key`, `bearer`, `ghp_`/`gho_`/`ghs_`/`github_pat_`/`AKIA`) solo devuelve las filas de la tabla 8.4 y las notas de este mismo apartado, que los enumeran como texto de la comprobación; no hay ningún valor asociado ni ninguna credencial real en los tres archivos.
+
+### 9.5 Verificación y commit de evidencia
+
+| Comando | Resultado |
+| --- | --- |
+| `scripts\verify.cmd fmt --check` | OK, exit 0 (sin diferencias) |
+| `scripts\verify.cmd clippy --all-targets -- -D warnings` | OK, exit 0, 0 avisos (`Finished dev profile [unoptimized + debuginfo] target(s) in 0.91s`) |
+| `scripts\verify.cmd test` | OK, exit 0: **37 tests, 0 fallos** (29 unitarios + 1 bench + 4 CLI + 3 watcher) |
+
+- Commit de evidencia en `main`: `docs: enlace de descarga visible en README y LEEME` (solo `README.md`, `LEEME.txt` y `docs/entrega-final-v1.md`). Sin atribución de IA. Padre: `63685027366301ea15a3010bf6ca2d2d5bd7a645`.
+- El SHA del propio commit de evidencia no puede escribirse dentro de sí mismo; se informa en la evidencia de la misión (`submit_build`) y en `git log --oneline -2 origin/main`.
+- `git push origin main` → `origin/main` actualizado; árbol limpio salvo los artefactos ignorados (`/RoyoFind-v*-win64.zip`, `/dist/`, `/target/`).
+- `RoyoFind-v1.0.0-win64.zip` sigue presente en la raíz del proyecto como artefacto local ignorado por git y como asset del Release v1.0.0.

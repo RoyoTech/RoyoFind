@@ -4,6 +4,37 @@ Buscador de archivos nativo para Windows escrito en Rust. Indexa nombres de arch
 
 La interfaz está pensada para que cualquier persona del equipo pueda usarla sin consola: se abre una ventana, se escribe y se abre el resultado.
 
+## Descarga gratuita para Windows — sin instalar nada
+
+### 👉 [Descarga RoyoFind v1.0.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip)
+
+1. Haz clic en el enlace de arriba para descargar el archivo `RoyoFind-v1.0.0-win64.zip`.
+2. Ábrelo (descomprimir) en cualquier carpeta.
+3. Haz doble clic en `busca.exe`. ¡Ya está! La primera vez tardará un momento en preparar el índice; después solo tienes que escribir lo que buscas y abrir el archivo con doble clic.
+
+No necesitas saber de informática: sin terminal, sin instalar programas, sin permisos de administrador. Solo Windows 10 u 11 de 64 bits.
+
+El enlace directo es: https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip
+
+## Así se ve RoyoFind y cómo se busca
+
+Al abrir RoyoFind solo hay que escribir lo que buscas en el campo de arriba:
+
+![Ventana principal de RoyoFind](docs/img/royofind-ventana.png)
+
+Por ejemplo, si escribes `PL0001`, el archivo aparece al momento en la lista:
+
+![Búsqueda de PL0001 en RoyoFind con el resultado PL0001.pdf](docs/img/royofind-busqueda.png)
+
+- Abres RoyoFind y escribes parte del nombre, por ejemplo `PL0001` o `informe`. No hace falta escribirlo entero.
+- Da igual que escribas con tilde o sin tilde: `instalacion` encuentra `Instalación` igual.
+- Si escribes dos palabras, como `informe instalacion`, acotas más la búsqueda.
+- Con las pestañas Todo / PDF / Word / Texto filtras por tipo de archivo.
+- Doble clic abre el archivo. El botón Carpeta abre la carpeta donde está. La tecla Esc limpia lo que hayas escrito.
+- La primera vez RoyoFind prepara el índice solo (puede tardar unos minutos si tienes muchos archivos); después se mantiene actualizado solo.
+
+<sub>Capturas reales de la aplicación con archivos de ejemplo. En tu equipo verás tus archivos.</sub>
+
 ## Estado
 
 **v1.0.0 (MVP, misión 1 — issue #3 rev. 4): código completo, pendiente de QA independiente y de la prueba manual en Windows limpio.**
