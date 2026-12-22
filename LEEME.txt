@@ -1,6 +1,10 @@
 ﻿RoyoFind 1.0.0 — buscador de archivos por nombre para Windows
 =============================================================
 
+DESCARGA OFICIAL (para compartir o volver a descargar):
+https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip
+Si ya tienes este archivo entre manos, ya lo tienes descargado: descomprime y haz doble clic en busca.exe.
+
 QUÉ ES
 ------
 RoyoFind encuentra archivos por su nombre en tu equipo sin usar Windows Search,
