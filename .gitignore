@@ -14,6 +14,10 @@
 content.manifest
 docs/bench/local-*.json
 
+# Empaquetado portable (se regenera con scripts/package.ps1)
+/dist/
+/RoyoFind-v*-win64.zip
+
 # Editores / temporales
 .idea/
 .vscode/

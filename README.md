@@ -6,22 +6,46 @@ La interfaz está pensada para que cualquier persona del equipo pueda usarla sin
 
 ## Estado
 
-Proyecto en fase de diseño aprobado y arranque de la primera misión de ingeniería. El plan vigente está en [`docs/PLAN.md`](docs/PLAN.md).
+**v1.0.0 (MVP, misión 1 — issue #3 rev. 4): código completo, pendiente de QA independiente y de la prueba manual en Windows limpio.**
+Implementadas las fases F0–F2 de [`docs/PLAN.md`](docs/PLAN.md): índice de nombres `names.idx` (mmap propio, escritura atómica), CLI `busca` (indexar, buscar, vigilar, estado, bench), watcher de frescura y GUI mínima en español con indexación inicial automática.
 
 | Documento | Contenido |
 |---|---|
 | [`docs/PLAN.md`](docs/PLAN.md) | Plan técnico consensuado (rev. 3): alcance, arquitectura, fases, puertas y riesgos |
-| [`docs/UI.md`](docs/UI.md) | Especificación de la ventana de búsqueda y estados |
+| [`docs/UI.md`](docs/UI.md) | Especificación de la ventana de búsqueda, estados y recorrido manual |
 | [`docs/ui/mockup.png`](docs/ui/mockup.png) | Mockup visual de referencia |
 | [`docs/handoffs/2026-12-22-inicio-royofind-handoff.md`](docs/handoffs/2026-12-22-inicio-royofind-handoff.md) | Traspaso de la sesión de planificación a la sesión de construcción |
-| [`docs/issues/001-mvp-nombres.md`](docs/issues/001-mvp-nombres.md) | Copia versionada del issue #1 (MVP de nombres) |
+| [`docs/issues/003-mvp-rev4.md`](docs/issues/003-mvp-rev4.md) | Contrato vigente de la misión 1 (issue #3, rev. 4, 17 criterios) |
+| [`docs/issues/001-mvp-nombres.md`](docs/issues/001-mvp-nombres.md) | Copia versionada del issue #1 (sustituido por la rev. 4) |
+| [`docs/qa-v1.md`](docs/qa-v1.md) | Matriz AC-1..AC-17 con la evidencia obtenida y limitaciones conocidas |
+| [`docs/bench/v1.md`](docs/bench/v1.md) | Informe de rendimiento reproducible (AC-4/AC-14) y huella del paquete portable |
+| [`LEEME.txt`](LEEME.txt) | Léeme del paquete portable `RoyoFind-v1.0.0-win64.zip` |
 
-## Estructura prevista
+## Paquete portable (Windows x64)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
+```
+
+Genera `RoyoFind-v1.0.0-win64.zip` en la raíz del repositorio con **solo** `busca.exe`
+(CRT estático: no requiere Rust ni redistribuible VC++) y `LEEME.txt`, comprueba la
+lista exacta de entradas, los SHA256 e imprime la huella del zip. El artefacto y el
+staging `dist\` están ignorados por git: se regeneran con el script.
+
+## Estructura
 
 - `src/` — crate `royofind`; binario `busca` (`busca.exe`).
   - Sin argumentos: abre la ventana gráfica (GUI).
-  - Con argumentos: CLI (`busca indexar`, `busca <consulta>`, `busca vigilar`, `busca estado`, `busca --texto ...` en fase 2).
+  - Con argumentos: CLI (`busca indexar`, `busca <consulta>`, `busca vigilar`, `busca estado`, `busca bench --sintetico`; `busca --texto` se rechaza en v1).
+  - `src/index/` — formato `names.idx`/`names.delta` (codec con CRC y validación estricta, almacén mmap, publicación atómica y lock de escritor).
+  - `src/walk.rs`, `src/platform.rs` — walker Windows propio y FFI (atributos, reparse points, API de shell).
+  - `src/query.rs`, `src/search.rs` — parser de consultas y motor literal + aproximado.
+  - `src/watch.rs` — watcher por resolución de estado con debounce.
+  - `src/gui/` — ventana egui/eframe.
+- `tests/` — integración CLI, watcher y bench con corpus temporales sintéticos.
 - `scripts/verify.cmd` — verificación local (fmt, clippy, tests) con el toolchain Rust MSVC.
+- `scripts/package.ps1` — empaquetado portable (AC-16).
+- `LEEME.txt` — léeme del zip portable.
 - `.pi/engineering-team/config.json` — política de verificación automatizada para Pi Engineering Team.
 
 ## Requisitos de desarrollo
