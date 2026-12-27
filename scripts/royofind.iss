@@ -30,7 +30,7 @@ SetupIconFile=..\assets\royofind.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=no
 UninstallDisplayIcon={app}\royofind.ico
 
 [Languages]
@@ -54,3 +54,14 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 ; Arranca en segundo plano al terminar la instalacion: Ctrl+Alt+F listo inmediatamente.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--oculto"; WorkingDir: "{app}"; Flags: nowait postinstall; Description: "Iniciar {#MyAppName} en segundo plano (Ctrl+Alt+F listo ahora)"
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  // Como busca.exe oculta la ventana al recibir WM_CLOSE para mantener Ctrl+Alt+F activo,
+  // cerramos el proceso antes de reemplazar el binario para evitar que el instalador se quede esperando.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM busca.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;
