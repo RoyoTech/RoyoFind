@@ -102,7 +102,6 @@ impl AppCatalog for EmptyCatalog {
     }
 }
 
-#[cfg(feature = "apps")]
 pub mod windows;
 
 #[cfg(test)]
