@@ -8,9 +8,11 @@ mod bench;
 mod cli;
 mod config;
 mod content;
+mod daemon;
 mod extract;
 mod gui;
 mod index;
+mod ipc;
 mod platform;
 mod query;
 mod search;
@@ -28,6 +30,11 @@ fn main() {
     if extract::serve_extract() {
         return;
     }
+    // Punto de entrada del daemon residente (--daemon).
+    // Carga el índice una vez y responde consultas a través del named pipe.
+    if args_contains_daemon() {
+        return daemon::run();
+    }
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|a| platform::display_string(&a))
@@ -38,4 +45,10 @@ fn main() {
         cli::run(args)
     };
     std::process::exit(code);
+}
+
+fn args_contains_daemon() -> bool {
+    std::env::args_os()
+        .skip(1)
+        .any(|a| a.to_string_lossy() == "--daemon")
 }

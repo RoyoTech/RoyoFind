@@ -12,6 +12,7 @@ use crate::config::{Config, Paths};
 use crate::content::ContentIndex;
 use crate::gui::state as fmt;
 use crate::index::store::{self, LockOutcome, PublishHooks};
+use crate::ipc;
 use crate::platform::{self, ConsoleWriter};
 use crate::query::Query;
 use crate::search;
@@ -79,7 +80,7 @@ pub fn run(args: Vec<String>) -> i32 {
     }
 }
 
-fn load_setup(err: &mut dyn Write) -> Result<(Paths, Config), i32> {
+pub fn load_setup(err: &mut dyn Write) -> Result<(Paths, Config), i32> {
     let paths = Paths::resolve();
     match Config::load(&paths) {
         Ok(cfg) => Ok((paths, cfg)),
@@ -151,6 +152,19 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
             return 2;
         }
     };
+    // Intenta responder a través del daemon residente (named pipe).
+    // Esto evita cargar el índice en cada proceso y reduce el arranque de ~127 ms a ~ms.
+    let query_terms = terms.join(" ");
+    if let Ok(Some(response)) = ipc::query_pipe(&query_terms) {
+        let _ = writeln!(out, "{response}");
+        return if response.trim().is_empty() || response.trim() == "Sin resultados." {
+            1
+        } else {
+            0
+        };
+    }
+    // Si no hay daemon disponible, continúa con acceso directo al índice.
+
     let q = match Query::from_cli_args(&terms, exacto, difuso) {
         Ok(q) => q,
         Err(e) => {
