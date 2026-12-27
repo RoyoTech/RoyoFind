@@ -98,7 +98,7 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
     let mut difuso = false;
     let mut terms: Vec<String> = Vec::new();
     let mut after_dd = false;
-    for a in args {
+    for (idx, a) in args.iter().enumerate() {
         if after_dd {
             terms.push(a.clone());
             continue;
@@ -114,7 +114,10 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
                 return 0;
             }
             "--texto" => {
-                return cmd_texto(&args[1..], &mut *out, &mut *err);
+                let mut rest = Vec::with_capacity(args.len().saturating_sub(1));
+                rest.extend_from_slice(&args[..idx]);
+                rest.extend_from_slice(&args[idx + 1..]);
+                return cmd_texto(&rest, &mut *out, &mut *err);
             }
             other if other.starts_with("--") => {
                 let _ = writeln!(
@@ -134,6 +137,24 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
         );
         return 2;
     }
+    // Intenta responder a través del daemon residente (named pipe) antes de abrir el mmap local.
+    // Se usa para salida de texto; --json y --solo-rutas mantienen el contrato exacto local.
+    if !json && !solo_rutas {
+        let req = serde_json::json!({
+            "terms": terms,
+            "exacto": exacto,
+            "difuso": difuso,
+        })
+        .to_string();
+        if let Ok(Some(response)) = ipc::query_pipe(&req) {
+            let _ = write!(out, "{response}");
+            return if response.trim().is_empty() || response.trim() == "Sin resultados." {
+                1
+            } else {
+                0
+            };
+        }
+    }
     let (paths, _cfg) = match load_setup(err) {
         Ok(v) => v,
         Err(c) => return c,
@@ -152,18 +173,6 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
             return 2;
         }
     };
-    // Intenta responder a través del daemon residente (named pipe).
-    // Esto evita cargar el índice en cada proceso y reduce el arranque de ~127 ms a ~ms.
-    let query_terms = terms.join(" ");
-    if let Ok(Some(response)) = ipc::query_pipe(&query_terms) {
-        let _ = writeln!(out, "{response}");
-        return if response.trim().is_empty() || response.trim() == "Sin resultados." {
-            1
-        } else {
-            0
-        };
-    }
-    // Si no hay daemon disponible, continúa con acceso directo al índice.
 
     let q = match Query::from_cli_args(&terms, exacto, difuso) {
         Ok(q) => q,

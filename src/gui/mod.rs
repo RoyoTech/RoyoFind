@@ -271,6 +271,9 @@ impl RoyoApp {
                         self.toast = Some((e, Instant::now()));
                     } else {
                         self.results = resultados;
+                        if self.sort != SortMode::Relevancia {
+                            state::sort_results(&mut self.results, self.sort);
+                        }
                         self.total = total;
                         if self.selected >= self.results.len() {
                             self.selected = self.results.len().saturating_sub(1);
@@ -442,8 +445,6 @@ impl RoyoApp {
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, egui::Key::Enter)) {
                 self.request_open(OpenKind::Archivo);
             }
-        } else if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, egui::Key::Escape)) {
-            self.pending_open = None;
         }
         if !field_focus && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, egui::Key::C)) {
             self.copy_selected_path();
@@ -507,21 +508,18 @@ impl RoyoApp {
     fn draw_options(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Buscar en:").size(13.5).color(SECONDARY));
+            let default_scope = self.config.scope_label(&self.paths);
             egui::ComboBox::from_id_salt("royofind_scope")
                 .selected_text(RichText::new(&self.scope_label).size(13.5))
                 .width(230.0)
                 .show_ui(ui, |ui| {
                     let mut sel = self.scope_root.clone();
-                    ui.selectable_value(&mut sel, None, &self.scope_label);
+                    ui.selectable_value(&mut sel, None, &default_scope);
                     for r in &self.scope_roots {
                         ui.selectable_value(&mut sel, Some(r.clone()), r);
                     }
                     if sel != self.scope_root {
-                        self.scope_label = sel.clone().unwrap_or_else(|| {
-                            let label = state::effective_query_text("", Tab::Todo, None);
-                            let _ = label;
-                            self.config.scope_label(&self.paths)
-                        });
+                        self.scope_label = sel.clone().unwrap_or_else(|| default_scope.clone());
                         self.scope_root = sel;
                         self.dirty_since = Some(Instant::now());
                     }
@@ -694,12 +692,17 @@ impl RoyoApp {
                     FontId::proportional(13.0),
                     SECONDARY,
                 );
-                // Nombre con resaltado.
+                // Nombre con resaltado (reserva espacio para el indicador de nube si aplica).
                 let text_left = rect.left() + 54.0;
                 let text_max = (actions_x - 10.0 - text_left).max(60.0);
+                let name_max = if r.nube {
+                    (text_max - 22.0).max(40.0)
+                } else {
+                    text_max
+                };
                 let mut job = egui::text::LayoutJob {
                     wrap: egui::text::TextWrapping {
-                        max_width: text_max,
+                        max_width: name_max,
                         max_rows: 1,
                         break_anywhere: true,
                         overflow_character: Some('…'),
