@@ -1,6 +1,7 @@
 //! CLI de `busca`: despacho de subcomandos, búsqueda, estado, indexación y vigilancia.
 
 use std::io::Write;
+use std::path::Path;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -284,7 +285,32 @@ fn cmd_indexar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         );
     }
     store::clear_state(&paths.data_dir);
+
+    // Sincronizar el índice de contenido con el índice de nombres recién publicado.
+    // Los documentos extraídos se indexan en Tantivy para búsquedas con `busca --texto`.
+    if let Err(e) = sync_content_index(&paths.data_dir, &snap, verbose, &mut *err) {
+        let _ = writeln!(err, "Error al sincronizar índice de contenido: {}", e);
+        // No fallar la indexación de nombres por un error de contenido.
+    }
     0
+}
+
+/// Sincroniza el índice de contenido (Tantivy + content.manifest) desde el
+/// índice de nombres publicado. Solo indexa archivos de tipos de documento.
+fn sync_content_index(
+    data_dir: &Path,
+    snap: &store::Snapshot,
+    verbose: bool,
+    err: &mut dyn Write,
+) -> tantivy::Result<usize> {
+    use crate::content::TantivyContentIndex;
+
+    let content_index = TantivyContentIndex::open_or_create(data_dir)?;
+    let count = content_index.sync_from_snapshot(snap)?;
+    if verbose {
+        let _ = writeln!(err, "  Índice de contenido: {} documentos indexados", count);
+    }
+    Ok(count)
 }
 
 fn cmd_estado(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
