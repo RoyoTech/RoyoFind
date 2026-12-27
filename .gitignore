@@ -3,9 +3,8 @@
 **/*.rs.bk
 *.pdb
 
-# Estado local de Pi Engineering Team (worktrees de trabajo)
-/.pi/engineering-team/worktrees/
-/.pi/engineering-team/runs/
+# Worktrees / estado local no versionado
+/.royo-learn/
 
 # Índices y artefactos locales de RoyoFind
 *.idx

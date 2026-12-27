@@ -49,8 +49,8 @@ Por ejemplo, si escribes `PL0001`, el archivo aparece al momento en la lista:
 
 ## Estado
 
-**v1.0.0 (MVP, misión 1 — issue #3 rev. 4): código completo, pendiente de QA independiente y de la prueba manual en Windows limpio.**
-Implementadas las fases F0–F2 de [`docs/PLAN.md`](docs/PLAN.md): índice de nombres `names.idx` (mmap propio, escritura atómica), CLI `busca` (indexar, buscar, vigilar, estado, bench), watcher de frescura y GUI mínima en español con indexación inicial automática.
+**v1.0.0 — F1–F5 integradas en `main` (índice compacto v2, búsqueda de nombres, CLI, watcher, GUI y base de contenido documental).**
+Ver [`docs/PLAN.md`](docs/PLAN.md) para la visión, fases y decisiones técnicas.
 
 | Documento | Contenido |
 |---|---|
@@ -89,7 +89,6 @@ staging `dist\` están ignorados por git: se regeneran con el script.
 - `scripts/verify.cmd` — verificación local (fmt, clippy, tests) con el toolchain Rust MSVC.
 - `scripts/package.ps1` — empaquetado portable (AC-16).
 - `LEEME.txt` — léeme del zip portable.
-- `.pi/engineering-team/config.json` — política de verificación automatizada para Pi Engineering Team.
 
 ## Requisitos de desarrollo
 

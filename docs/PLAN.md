@@ -1,7 +1,7 @@
 # RoyoFind — Plan de construcción (rev. 3)
 
 **Fecha:** 2026-12-22  
-**Estado:** plan consensuado; misión 1 lista para arrancar con Pi Engineering Team (issue #1).  
+**Estado:** proyecto autónomo (sin `pi-engineering-team`). Fases F1–F5 integradas en `main`.  
 **Carril:** I1 (reversible; el índice se borra y regenera).  
 **Repositorio:** `https://github.com/RoyoTech/RoyoFind` (público).
 
@@ -40,7 +40,7 @@ Medido el 2026-12-22 sobre el equipo de desarrollo (Windows 11 x86_64, 16 CPU l�
 | Golden de nombres | 37 PDF con `PL0001` en el nombre (case-insensitive) en el alcance de ejemplo; verificado con oráculo `fd -i` |
 | Golden de contenido | 25 coincidencias de `PL0001` dentro de PDF, verificadas contra oráculo `pdftotext` + `rg` |
 | Disco | 25 GB libres es un límite real: índice de nombres ≤ 200 MB; índice de contenido ≤ 2 GB configurable; limpiar `target/` al cerrar |
-| Revisiones | Rev. 1 revisada por GLM-5.3-flash (otro linaje, solo lectura); hallazgos válidos incorporados en rev. 2 (atomicidad, ruta original vs plegado, watcher, upsert Tantivy, walker Windows). Rev. 3 añade GUI para usuarios básicos, mockup y arranque con Pi Engineering Team |
+| Revisiones | Rev. 1 revisada por GLM-5.3-flash (otro linaje, solo lectura); hallazgos válidos incorporados en rev. 2 (atomicidad, ruta original vs plegado, watcher, upsert Tantivy, walker Windows). Rev. 3 añade GUI para usuarios básicos y mockup |
 
 ---
 
@@ -136,7 +136,7 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 - **Tests deterministas en repo** con corpus sintético (`tempfile`): roundtrip del índice, plegado Unicode (acentos, ñ, mayúsculas, NFC/NFD), parser de filtros, ranking, WTF-8/emoji/rutas >260, junction (`mklink /J` en test de integración), corrupción de cabecera, atomic rename/lock, watcher (timeouts amplios), sync incremental de contenido, snippets, share violation.
 - **Golden local:** no se commitean rutas ni archivos personales. En la máquina del owner se compara contra `fd -i` (37 PDF) y `pdftotext` + `rg` (25 hits), y se cronometran indexación, consultas p50/p95, RSS y tamaño de índices. El repo solo guarda métricas agregadas (`docs/bench/`).
 - **Benchmark sintético versionado:** `busca bench --sintetico --registros 500000 --json` crea un índice temporal con rutas ficticias y reporta p50/p95 de motor y CLI, RSS y tamaño; sirve para QA reproducible sin datos personales.
-- **Puerta de calidad:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; en Windows se ejecutan vía `scripts\verify.cmd`. `.pi/engineering-team/config.json` declara los tres comandos y no se modifica durante la misión.
+- **Puerta de calidad:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; en Windows se ejecutan vía `scripts\verify.cmd`.
 
 ---
 
@@ -180,14 +180,15 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 - **Rev. 0 (owner):** borrador inicial (dos motores, fases F0–F4, cinco decisiones).
 - **Rev. 1 (borrador):** correcciones de estado real (repo propio, toolchain, ~520k archivos, AppData fuera, presupuestos de disco).
 - **Rev. 2 (consenso):** revisión GLM-5.3-flash; se incorporan atomicidad explícita, separación ruta original/plegada, walker Windows propio, watcher por resolución de estado, upsert Tantivy, share violations y justificación de USN Journal en F4; se rechazan afirmaciones basadas en lectura parcial.
-- **Rev. 3 (esta):** GUI para usuarios sin conocimientos técnicos, mockup de referencia, alcance de misión 1 (F0–F2) y preparación de issue #1 para Pi Engineering Team.
+- **Rev. 3 (esta):** GUI para usuarios sin conocimientos técnicos y mockup de referencia.
+- **Rev. 4 (2026-12-27):** RoyoFind es un proyecto autónomo sin `pi-engineering-team`; rigen Ingeniería de Intención, POI, DOI, ACA y la visión estratégica integral como competidor de WinRust (incluyendo reutilización directa con atribución y licencia).
 
 ---
 
-## 11. Cómo arrancar la sesión de construcción
+## 11. Cómo arrancar y verificar
 
 1. Clonar/abrir `https://github.com/RoyoTech/RoyoFind` en una máquina Windows con el toolchain del §2.
-2. Verificar la base: `scripts\verify.cmd` (fmt, clippy, test).
-3. Comprobar que la issue #1 está abierta, con labels `status:ready` y `priority:high`.
-4. Invocar a Pi Engineering Team con `team_start` usando la issue #1, rama base `main`, `path: "designed"` y `useWorktree: true`.
-5. Aprobar el diseño del Diseñador cuando pida `approve_design`; tras BUILD/VERIFY, aceptar la entrega cuando QA esté en verde.
+2. Verificar la base: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test` (o `scripts\verify.cmd`).
+3. Compilar release: `cargo build --release` → `target\release\busca.exe`.
+4. Empaquetar portable: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1`.
+5. Trabajar con los mecanismos propios del repositorio (Git, tests reproducibles, benchmarks y documentación trazable), sin `pi-engineering-team`.

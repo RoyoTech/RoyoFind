@@ -760,12 +760,14 @@ fn clipboard_set_wide(src: &[u16]) -> Result<(), String> {
         }
         let p = GlobalLock(h);
         if p.is_null() {
+            let _ = windows_sys::Win32::Foundation::GlobalFree(h);
             CloseClipboard();
             return Err("No se pudo escribir en el portapapeles.".into());
         }
         std::ptr::copy_nonoverlapping(units.as_ptr() as *const u8, p as *mut u8, bytes);
         GlobalUnlock(h);
         if SetClipboardData(CF_UNICODETEXT, h).is_null() {
+            let _ = windows_sys::Win32::Foundation::GlobalFree(h);
             CloseClipboard();
             return Err("No se pudo publicar el texto en el portapapeles.".into());
         }
@@ -993,11 +995,17 @@ pub fn lower_path_string(p: &Path) -> String {
 
 /// Unidad de red (DRIVE_REMOTE) fuera del alcance local.
 pub fn drive_is_remote(p: &Path) -> bool {
-    let wide = wide_nul(p.as_os_str());
-    unsafe {
-        // DRIVE_REMOTE = 4
-        GetDriveTypeW(wide.as_ptr()) == 4
+    let s = display_string(p.as_os_str());
+    let b = s.as_bytes();
+    if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+        let root = format!("{}:\\", b[0] as char);
+        let wide = wide_nul(OsStr::new(&root));
+        unsafe {
+            // DRIVE_REMOTE = 4
+            return GetDriveTypeW(wide.as_ptr()) == 4;
+        }
     }
+    false
 }
 
 pub fn is_dir_attr(attrs: u32) -> bool {

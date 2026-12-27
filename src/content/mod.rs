@@ -70,8 +70,8 @@ impl TantivyContentIndex {
             Ok(idx) => idx,
             Err(_) => {
                 let mut sb = Schema::builder();
-                sb.add_text_field("path", TEXT | STORED);
-                sb.add_text_field("body", TEXT);
+                sb.add_text_field("path", STRING | STORED);
+                sb.add_text_field("body", TEXT | STORED);
                 Index::create_in_dir(&index_path, sb.build())?
             }
         };
@@ -168,11 +168,16 @@ impl TantivyContentIndex {
                     continue;
                 }
 
+                // Nunca abrir placeholders cloud (invariante #6).
+                if rec.flags & crate::index::codec::FLAG_CLOUD != 0 {
+                    continue;
+                }
+
                 // Verificar si el archivo cambió desde la última indexación.
                 let changed = {
-                    let manifest = self.manifest.lock().unwrap();
+                    let manifest = self.manifest.lock().unwrap_or_else(|p| p.into_inner());
                     match manifest.get(&ruta) {
-                        Some(stamp) => stamp.mtime_ms == rec.mtime_ms && stamp.size == rec.size,
+                        Some(stamp) => stamp.mtime_ms != rec.mtime_ms || stamp.size != rec.size,
                         None => true, // Nuevo archivo: indexar
                     }
                 };
@@ -181,22 +186,25 @@ impl TantivyContentIndex {
                 }
 
                 // Extraer texto (aislado en proceso hijo).
-                match extract::extract_isolated(&ruta) {
+                let should_record_stamp = match extract::extract_isolated(&ruta) {
                     ExtractionResult::Text(texto) => {
                         self.add_document(&ruta, &texto);
                         indexados += 1;
+                        true
                     }
                     ExtractionResult::NoText => {
                         self.remove_document(&ruta);
+                        true
                     }
                     ExtractionResult::Unreadable | ExtractionResult::Error(_) => {
                         // Dejar el documento anterior en el índice; se reintentará.
+                        false
                     }
-                }
+                };
 
-                // Actualizar sello en el manifiesto.
-                {
-                    let mut manifest = self.manifest.lock().unwrap();
+                // Actualizar sello en el manifiesto solo si la extracción concluyó bien.
+                if should_record_stamp {
+                    let mut manifest = self.manifest.lock().unwrap_or_else(|p| p.into_inner());
                     manifest.insert(
                         ruta.clone(),
                         ContentStamp {
@@ -260,15 +268,22 @@ impl TantivyContentIndex {
 
 impl ContentIndex for TantivyContentIndex {
     fn add_document(&self, ruta: &str, texto: &str) {
+        let term = Term::from_field_text(self.path_field, ruta);
         let mut doc = Document::default();
         doc.add_text(self.path_field, ruta.to_string());
         doc.add_text(self.body_field, texto.to_string());
-        let _ = self.writer.lock().unwrap().add_document(doc);
+        let writer = self.writer.lock().unwrap_or_else(|p| p.into_inner());
+        let _ = writer.delete_term(term);
+        let _ = writer.add_document(doc);
     }
 
     fn remove_document(&self, ruta: &str) {
         let term = Term::from_field_text(self.path_field, ruta);
-        let _ = self.writer.lock().unwrap().delete_term(term);
+        let _ = self
+            .writer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .delete_term(term);
     }
 
     fn search(&self, frase: &str, limite: usize) -> Vec<ContentHit> {
@@ -306,15 +321,39 @@ impl ContentIndex for TantivyContentIndex {
 }
 
 impl TantivyContentIndex {
-    /// Genera un snippet alrededor de la primera ocurrencia de `frase`.
+    /// Genera un snippet alrededor de la primera ocurrencia de `frase` respetando límites UTF-8.
     fn generar_snippet(texto: &str, frase: &str) -> String {
+        let floor_char = |s: &str, mut idx: usize| {
+            idx = idx.min(s.len());
+            while idx > 0 && !s.is_char_boundary(idx) {
+                idx -= 1;
+            }
+            idx
+        };
+        let ceil_char = |s: &str, mut idx: usize| {
+            idx = idx.min(s.len());
+            while idx < s.len() && !s.is_char_boundary(idx) {
+                idx += 1;
+            }
+            idx
+        };
         let texto_lower = texto.to_lowercase();
         let frase_lower = frase.to_lowercase();
-        if let Some(pos) = texto_lower.find(&frase_lower) {
-            let inicio = pos.saturating_sub(60);
-            let fin = (pos + frase.len() + 60).min(texto.len());
-            let snippet = &texto[inicio..fin];
-            let snippet = snippet.trim();
+        if let Some(pos_lower) = texto_lower.find(&frase_lower) {
+            let pos = if pos_lower <= texto.len() && texto.is_char_boundary(pos_lower) {
+                pos_lower
+            } else {
+                // Mapeo aproximado por índice de carácter cuando to_lowercase cambia longitud en bytes.
+                let char_idx = texto_lower[..pos_lower].chars().count();
+                texto
+                    .char_indices()
+                    .nth(char_idx)
+                    .map(|(i, _)| i)
+                    .unwrap_or(0)
+            };
+            let inicio = floor_char(texto, pos.saturating_sub(60));
+            let fin = ceil_char(texto, (pos + frase.len() + 60).min(texto.len()));
+            let snippet = texto[inicio..fin].trim();
             if inicio > 0 {
                 format!("…{}…", snippet)
             } else if fin < texto.len() {
@@ -323,7 +362,8 @@ impl TantivyContentIndex {
                 snippet.to_string()
             }
         } else {
-            texto[..texto.len().min(120)].to_string()
+            let fin = ceil_char(texto, texto.len().min(120));
+            texto[..fin].to_string()
         }
     }
 }
@@ -356,5 +396,30 @@ mod tests {
             snippet,
             "Este es un documento de prueba sin la palabra buscada."
         );
+    }
+
+    #[test]
+    fn generacion_de_snippet_utf8_multibyte_no_hace_panic() {
+        let texto = "áéíóúñ ".repeat(20) + "información técnica ñandú " + &"áéíóúñ ".repeat(20);
+        let snippet = TantivyContentIndex::generar_snippet(&texto, "información");
+        assert!(snippet.contains("información"));
+    }
+
+    #[test]
+    fn add_document_reemplaza_sin_duplicar_y_devuelve_snippet() {
+        let td = tempfile::tempdir().unwrap();
+        let idx = TantivyContentIndex::open_or_create(td.path()).unwrap();
+        let ruta = "C:\\Docs\\informe.txt";
+        idx.add_document(ruta, "Primera versión con palabraalfa");
+        idx.commit().unwrap();
+        idx.add_document(ruta, "Segunda versión con palabrabeta");
+        idx.commit().unwrap();
+        idx.reader.reload().unwrap();
+
+        assert!(idx.search("palabraalfa", 10).is_empty());
+        let hits = idx.search("palabrabeta", 10);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].ruta, ruta);
+        assert!(hits[0].snippet.contains("palabrabeta"));
     }
 }

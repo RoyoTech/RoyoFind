@@ -50,6 +50,40 @@ pub enum ExtractionResult {
 
 /// Texto máximo extraído por documento (32 MiB), igual que WinRust.
 const MAX_TEXT: usize = 32 << 20;
+/// Tamaño máximo de archivo leído en memoria para extracción (64 MiB).
+const MAX_FILE_BYTES: u64 = 64 << 20;
+/// Evita hidratar archivos online-only de OneDrive/Dropbox al abrirlos (invariante #6).
+const FILE_FLAG_OPEN_NO_RECALL: u32 = 0x0010_0000;
+
+/// Lee un archivo sin hidratar placeholders cloud y respetando el tope de memoria.
+fn read_no_recall(path: &str) -> Result<Vec<u8>, ExtractionResult> {
+    use std::os::windows::fs::OpenOptionsExt;
+    if let Ok(Some(meta)) = crate::platform::metadata_of(std::ffi::OsStr::new(path)) {
+        if crate::platform::is_cloud_placeholder(meta.attrs, meta.reparse_tag) {
+            return Err(ExtractionResult::NoText);
+        }
+        if meta.size > MAX_FILE_BYTES {
+            return Err(ExtractionResult::Error(
+                "archivo demasiado grande para extracción de texto".into(),
+            ));
+        }
+    }
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_NO_RECALL)
+        .open(path)
+        .map_err(|_| ExtractionResult::Unreadable)?;
+    let mut data = Vec::new();
+    f.take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut data)
+        .map_err(|_| ExtractionResult::Unreadable)?;
+    if data.len() as u64 > MAX_FILE_BYTES {
+        return Err(ExtractionResult::Error(
+            "archivo demasiado grande para extracción de texto".into(),
+        ));
+    }
+    Ok(data)
+}
 
 // ---------------------------------------------------------------------------
 // Punto de entrada del proceso hijo (aislamiento de procesos)
@@ -95,9 +129,9 @@ fn extract_one(path: &str) -> ExtractionResult {
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    let data = match fs::read(path) {
+    let data = match read_no_recall(path) {
         Ok(d) => d,
-        Err(_) => return ExtractionResult::Unreadable,
+        Err(res) => return res,
     };
     let text = match ext.as_str() {
         "docx" | "xlsx" | "pptx" => ooxml(&data),
@@ -132,14 +166,15 @@ pub fn extract_isolated(path: &str) -> ExtractionResult {
             return ExtractionResult::Error("no se pudo iniciar el proceso de extracción".into())
         }
     };
-    let mut pipe = match child.stdout.take() {
+    let pipe = match child.stdout.take() {
         Some(p) => p,
         None => return ExtractionResult::Error("no se pudo abrir la tubería de salida".into()),
     };
     // Leer mientras se ejecuta: un texto largo llenaría la tubería y pararía al hijo.
+    // Limitar la lectura a MAX_TEXT para evitar uso descontrolado de memoria.
     let reader = std::thread::spawn(move || {
         let mut out = Vec::new();
-        let _ = pipe.read_to_end(&mut out);
+        let _ = pipe.take(MAX_TEXT as u64).read_to_end(&mut out);
         out
     });
     let end = Instant::now() + EXTRACT_TIMEOUT;
@@ -199,14 +234,8 @@ fn plain(data: &[u8]) -> String {
     if let Ok(s) = std::str::from_utf8(data) {
         return s.to_string();
     }
-    // No es UTF-8: página de códigos del sistema, y 1251 también, para archivos
-    // cirílicos en sistemas occidentales.
-    let mut s = ansi(data, windows_sys::Win32::Globalization::CP_ACP);
-    if unsafe { windows_sys::Win32::Globalization::GetACP() } != 1251 {
-        s.push('\0');
-        s += &ansi(data, 1251);
-    }
-    s
+    // No es UTF-8: decodificar con la página de códigos del sistema (sin mezclar CP1251).
+    ansi(data, windows_sys::Win32::Globalization::CP_ACP)
 }
 
 fn ansi(data: &[u8], page: u32) -> String {
@@ -331,13 +360,18 @@ fn le(d: &[u8], at: usize, n: usize) -> Option<usize> {
 
 /// Extrae texto de PDF/DOC/XLS/PPT mediante los filtros IFilter que Windows envía
 /// con su propio indexador (Windows.Data.Pdf.dll para PDF).
-fn filtered(data: &[u8], _path: &str) -> Option<String> {
-    // Escribir a un archivo temporal porque LoadIFilter recibe una ruta, no bytes.
-    let mut tmp = tempfile::NamedTempFile::new().ok()?;
+fn filtered(data: &[u8], path: &str) -> Option<String> {
+    // Escribir a un archivo temporal preservando la extensión para que LoadIFilter resuelva el filtro.
+    let ext = Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{}", e.to_lowercase()))
+        .unwrap_or_default();
+    let mut tmp = tempfile::Builder::new().suffix(&ext).tempfile().ok()?;
     use std::io::Write;
     tmp.write_all(data).ok()?;
-    let path = tmp.path().to_string_lossy().to_string();
-    filtered_path(&path)
+    let tmp_path = tmp.path().to_string_lossy().to_string();
+    filtered_path(&tmp_path)
 }
 
 fn filtered_path(path: &str) -> Option<String> {

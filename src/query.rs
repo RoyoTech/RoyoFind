@@ -127,36 +127,36 @@ impl Query {
             if trimmed.is_empty() {
                 continue;
             }
-            let low = trimmed.to_lowercase();
-            if let Some(rest) = low.strip_prefix("-ext:") {
-                let _ = rest;
-                let val = &trimmed[5..];
-                let exts = parse_ext_list(val)?;
-                q.ext_exclude.extend(exts);
-            } else if low.starts_with("ext:") {
-                let val = &trimmed[4..];
-                let exts = parse_ext_list(val)?;
-                q.ext_include.extend(exts);
-            } else if low.starts_with("tamano:") || low.starts_with("tamaño:") {
-                let val = &trimmed[7..];
-                q.sizes.push(parse_size(val)?);
-            } else if low.starts_with("fecha:") {
-                let val = &trimmed[6..];
-                q.dates.push(parse_date(val)?);
-            } else if low.starts_with("ruta:") {
-                let val = &trimmed[5..];
-                let v = val.trim();
-                if v.is_empty() {
-                    return Err(
-                        "El filtro ruta: necesita un valor, por ejemplo ruta:Proyectos.".into(),
-                    );
+            if let Some((key, val)) = trimmed.split_once(':') {
+                let key_low = key.to_lowercase();
+                if key_low == "-ext" {
+                    q.ext_exclude.extend(parse_ext_list(val)?);
+                    continue;
+                } else if key_low == "ext" {
+                    q.ext_include.extend(parse_ext_list(val)?);
+                    continue;
+                } else if key_low == "tamano" || key_low == "tamaño" {
+                    q.sizes.push(parse_size(val)?);
+                    continue;
+                } else if key_low == "fecha" {
+                    q.dates.push(parse_date(val)?);
+                    continue;
+                } else if key_low == "ruta" {
+                    let v = val.trim();
+                    if v.is_empty() {
+                        return Err(
+                            "El filtro ruta: necesita un valor, por ejemplo ruta:Proyectos.".into(),
+                        );
+                    }
+                    let needle = if exacto { v.to_string() } else { fold_str(v) };
+                    q.rutas.push(RutaFilter {
+                        raw: v.to_string(),
+                        needle,
+                    });
+                    continue;
                 }
-                let needle = if exacto { v.to_string() } else { fold_str(v) };
-                q.rutas.push(RutaFilter {
-                    raw: v.to_string(),
-                    needle,
-                });
-            } else {
+            }
+            {
                 let raw = trimmed.to_string();
                 let needle = if exacto { raw.clone() } else { fold_str(&raw) };
                 if needle.is_empty() {
@@ -191,22 +191,22 @@ fn needed_terms(terms: &[Term]) -> Vec<Term> {
     let implied = |i: usize, t: &Term| {
         terms.iter().enumerate().any(|(j, o)| {
             j != i
-                && if o.needle == t.needle {
+                && if o.needle == t.needle && o.phrase == t.phrase {
                     j < i
                 } else {
-                    !t.needle.starts_with('*') && o.needle.contains(&t.needle)
+                    !t.phrase && !t.needle.starts_with('*') && o.needle.contains(&t.needle)
                 }
         })
     };
     terms
         .iter()
         .enumerate()
-        .filter(|(i, t)| *i == 0 || !implied(*i, t))
+        .filter(|(i, t)| !implied(*i, t))
         .map(|(_, t)| t.clone())
         .collect()
 }
 
-fn tokenize(input: &str, split_plain: bool) -> Result<Vec<(String, bool)>, String> {
+fn tokenize(input: &str, _split_plain: bool) -> Result<Vec<(String, bool)>, String> {
     let mut tokens = Vec::new();
     let mut cur = String::new();
     let mut in_quotes = false;
@@ -217,7 +217,7 @@ fn tokenize(input: &str, split_plain: bool) -> Result<Vec<(String, bool)>, Strin
                 in_quotes = !in_quotes;
                 cur_quoted = true;
             }
-            c if c.is_whitespace() && !in_quotes && (split_plain || true) => {
+            c if c.is_whitespace() && !in_quotes => {
                 if !cur.is_empty() || cur_quoted {
                     tokens.push((std::mem::take(&mut cur), cur_quoted));
                     cur_quoted = false;
@@ -305,8 +305,9 @@ fn parse_size(val: &str) -> Result<SizeFilter, String> {
 }
 
 fn local_day_ms(date: NaiveDate) -> (i64, i64) {
-    let start_naive = date.and_hms_opt(0, 0, 0).unwrap();
-    let next_naive = (date + Days::new(1)).and_hms_opt(0, 0, 0).unwrap();
+    let start_naive = date.and_hms_opt(0, 0, 0).unwrap_or_default();
+    let next_date = date.checked_add_days(Days::new(1)).unwrap_or(date);
+    let next_naive = next_date.and_hms_opt(0, 0, 0).unwrap_or(start_naive);
     let conv = |n: chrono::NaiveDateTime| -> i64 {
         Local
             .from_local_datetime(&n)
