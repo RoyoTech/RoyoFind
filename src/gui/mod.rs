@@ -164,6 +164,20 @@ impl RoyoApp {
             }
         };
         let hotkey = crate::shortcuts::start_hotkey_listener(launch_sc, move || {
+            // Despertar la ventana por Win32 nativo para garantizar que funcione incluso oculta.
+            unsafe {
+                use windows::core::w;
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+                };
+                if let Ok(hwnd) = FindWindowW(None, w!("RoyoFind")) {
+                    if !hwnd.0.is_null() {
+                        let _ = ShowWindow(hwnd, SW_SHOW);
+                        let _ = ShowWindow(hwnd, SW_RESTORE);
+                        let _ = SetForegroundWindow(hwnd);
+                    }
+                }
+            }
             let _ = hotkey_tx.send(());
             hotkey_ctx.request_repaint();
         });
@@ -1253,9 +1267,15 @@ pub fn run() -> i32 {
 }
 
 pub fn run_with_visibility(start_visible: bool) -> i32 {
+    let icon = egui::IconData {
+        rgba: include_bytes!("../../assets/royofind-64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("RoyoFind")
+            .with_icon(std::sync::Arc::new(icon))
             .with_visible(start_visible)
             .with_inner_size([960.0, 640.0])
             .with_min_inner_size([860.0, 560.0]),

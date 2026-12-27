@@ -1,11 +1,11 @@
 ; Instalador oficial de usuario para RoyoFind (sin administrador).
-; Genera dist\RoyoFind-Setup-v1.2.0.exe
+; Genera dist\RoyoFind-Setup-v1.2.1.exe
 ;
 ; Compilar:
 ;   ISCC.exe scripts\royofind.iss
 
 #define MyAppName "RoyoFind"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "RoyoTech"
 #define MyAppURL "https://github.com/RoyoTech/RoyoFind"
 #define MyAppExeName "busca.exe"
@@ -26,24 +26,26 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir=..\dist
 OutputBaseFilename=RoyoFind-Setup-v{#MyAppVersion}
+SetupIconFile=..\assets\royofind.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-UninstallDisplayIcon={app}\{#MyAppExeName}
+UninstallDisplayIcon={app}\royofind.ico
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
 Source: "..\target\release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\assets\royofind.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LEEME.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "update.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\Actualizar {#MyAppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""; WorkingDir: "{app}"
-Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\royofind.ico"
+Name: "{group}\Actualizar {#MyAppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\update.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\royofind.ico"
+Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\royofind.ico"
 
 [Registry]
 ; Arranque silencioso con Windows para que Ctrl+Alt+F funcione siempre sin abrir la app a mano.
@@ -51,4 +53,4 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; Arranca en segundo plano al terminar la instalacion: Ctrl+Alt+F listo inmediatamente.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--oculto"; WorkingDir: "{app}"; Flags: nowait postinstall runhidden; Description: "Iniciar {#MyAppName} en segundo plano (Ctrl+Alt+F listo ahora)"
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--oculto"; WorkingDir: "{app}"; Flags: nowait postinstall; Description: "Iniciar {#MyAppName} en segundo plano (Ctrl+Alt+F listo ahora)"

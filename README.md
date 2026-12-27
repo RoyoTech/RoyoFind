@@ -6,9 +6,9 @@ La interfaz está pensada para que cualquier persona pueda usarla sin consola: s
 
 ## Descarga e instalación para Windows (recomendado)
 
-### 👉 [Descargar instalador RoyoFind-Setup-v1.2.0.exe](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-Setup-v1.2.0.exe)
+### 👉 [Descargar instalador RoyoFind-Setup-v1.2.1.exe](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.1/RoyoFind-Setup-v1.2.1.exe)
 
-1. Haz clic en el enlace de arriba para descargar **`RoyoFind-Setup-v1.2.0.exe`**.
+1. Haz clic en el enlace de arriba para descargar **`RoyoFind-Setup-v1.2.1.exe`**.
 2. Ábrelo con doble clic y sigue el asistente (no pide administrador ni consola).
 3. **Listo.** RoyoFind queda instalado, arranca silencioso con Windows y **`Ctrl + Alt + F`** funciona al instante desde cualquier ventana sin tener que abrir nada a mano.
 
@@ -21,7 +21,7 @@ La interfaz está pensada para que cualquier persona pueda usarla sin consola: s
   ```powershell
   irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
   ```
-- **Versión portable (zip, sin instalar nada)**: [RoyoFind-v1.2.0-win64.zip](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip)
+- **Versión portable (zip, sin instalar nada)**: [RoyoFind-v1.2.1-win64.zip](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.1/RoyoFind-v1.2.1-win64.zip)
 2. Descomprime el archivo en cualquier carpeta (por ejemplo `%LOCALAPPDATA%\Programs\RoyoFind\`).
 3. Haz doble clic en `busca.exe`. La primera vez prepara el índice automáticamente; después busca al instante y se mantiene actualizado solo.
 
@@ -36,9 +36,9 @@ Solo la primera vez:
 2. Pulsa **«Ejecutar de todas formas»**.
 3. Si Windows pregunta por permisos, pulsa **Sí**.
 
-Enlace directo: https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip
+Enlace directo: https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.1/RoyoFind-v1.2.1-win64.zip
 
-## Qué incluye v1.2.0
+## Qué incluye v1.2.1
 
 - **Búsqueda instantánea de nombres** con índice compacto propio **`names.idx` v2** (mmap solo lectura, escritura atómica, CRC y migración automática `v1 → v2`).
 - **Tolerante a tildes, `ñ` y mayúsculas** (plegado Unicode NFKD preservando byte a byte la ruta original en WTF-8).
@@ -117,7 +117,7 @@ Códigos de salida: `0` éxito / con resultados · `1` sin coincidencias · `2` 
 | [`docs/UI.md`](docs/UI.md) | Especificación de la ventana de búsqueda |
 | [`docs/bench/v1.md`](docs/bench/v1.md) | Línea base v1 de rendimiento reproducible |
 | [`docs/qa-v1.md`](docs/qa-v1.md) | Matriz histórica AC-1..AC-17 del MVP v1 |
-| [`LEEME.txt`](LEEME.txt) | Léeme incluido dentro del zip portable `RoyoFind-v1.2.0-win64.zip` |
+| [`LEEME.txt`](LEEME.txt) | Léeme incluido dentro del zip portable `RoyoFind-v1.2.1-win64.zip` |
 
 ## Visión estratégica
 
