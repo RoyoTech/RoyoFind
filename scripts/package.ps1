@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$expectedVersion = '1.2.1'
+$expectedVersion = '1.2.2'
 $expectedTarget  = 'x86_64-pc-windows-msvc'
 $root      = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $zipName   = "RoyoFind-v$expectedVersion-win64.zip"
@@ -52,7 +52,7 @@ try {
         Fail "Target no soportado: $hostTarget (se requiere $expectedTarget)."
     }
 
-    # 2. Versión 1.2.1 declarada en Cargo.toml.
+    # 2. Versión 1.2.2 declarada en Cargo.toml.
     $cargoToml = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'Cargo.toml')
     $mv = [regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')
     if (-not $mv.Success) { Fail 'Cargo.toml no declara la versión del paquete.' }

@@ -1,11 +1,11 @@
 ; Instalador oficial de usuario para RoyoFind (sin administrador).
-; Genera dist\RoyoFind-Setup-v1.2.1.exe
+; Genera dist\RoyoFind-Setup-v1.2.2.exe
 ;
 ; Compilar:
 ;   ISCC.exe scripts\royofind.iss
 
 #define MyAppName "RoyoFind"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.2.2"
 #define MyAppPublisher "RoyoTech"
 #define MyAppURL "https://github.com/RoyoTech/RoyoFind"
 #define MyAppExeName "busca.exe"

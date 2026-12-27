@@ -1171,6 +1171,19 @@ impl RoyoApp {
 
 impl eframe::App for RoyoApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self._hotkey.is_some() && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            unsafe {
+                use windows::core::w;
+                use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, ShowWindow, SW_HIDE};
+                if let Ok(hwnd) = FindWindowW(None, w!("RoyoFind")) {
+                    if !hwnd.0.is_null() {
+                        let _ = ShowWindow(hwnd, SW_HIDE);
+                    }
+                }
+            }
+        }
         self.hay_indice = store::shared_get(&self.shared).is_some();
         if self.hay_indice && self.preparando {
             self.preparando = false;
