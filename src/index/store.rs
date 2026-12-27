@@ -1,12 +1,21 @@
 //! Almacén del índice: snapshot inmutable con overlay delta, publicación atómica,
 //! lock exclusivo de escritor y composición de cambios por lotes.
+//!
+//! Soporta lectura transparente de índices base v1 (`ROYOFIND`) y v2 (`ROYOIDX2`).
+//! Todas las escrituras de base nueva (construcción completa, compactación y migración)
+//! publican en formato compacto v2.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering as AtomicOrdering};
 use std::sync::Arc;
 
-use super::codec::{self, BuildRecord, IndexImage, FLAG_CLOUD, MAGIC_BASE, MAGIC_DELTA};
+use super::codec::{
+    self, BuildRecord, IndexImage, ERR_CORRUPTO, FLAG_CLOUD, MAGIC_BASE, MAGIC_DELTA,
+};
+use super::codec_v2::{self, IndexImageV2, MAGIC_V2};
 use crate::config::{DELTA_FILE, INDEX_FILE, LOCK_FILE, STATE_FILE};
 use crate::platform;
 
@@ -14,9 +23,226 @@ use crate::platform;
 pub const DELTA_MAX_KEYS: usize = 10_000;
 pub const DELTA_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
-/// Instantánea inmutable: base mmap + overlay delta opcional resuelto con bitset.
+/// Vista unificada y sin asignaciones de un registro de índice (v1, v2 o delta).
+#[derive(Clone, Copy, Debug)]
+pub struct RecordMeta<'a> {
+    pub index: usize,
+    pub dir_orig: &'a [u8],
+    pub name_orig: &'a [u8],
+    pub dir_fold: &'a [u8],
+    pub name_fold: &'a [u8],
+    pub ext: &'a str,
+    pub flags: u32,
+    pub attrs: u32,
+    pub mtime_ms: i64,
+    pub size: u64,
+}
+
+impl<'a> RecordMeta<'a> {
+    #[inline]
+    pub fn is_cloud(&self) -> bool {
+        self.flags & FLAG_CLOUD != 0
+    }
+
+    pub fn from_v1(r: codec::RecordRef<'a>) -> Self {
+        let (dir_orig, name_orig) = codec_v2::split_dir_name(r.orig);
+        let (dir_fold, name_fold) = codec_v2::split_dir_name(r.fold);
+        RecordMeta {
+            index: r.index,
+            dir_orig,
+            name_orig,
+            dir_fold,
+            name_fold,
+            ext: r.ext,
+            flags: r.flags,
+            attrs: r.attrs,
+            mtime_ms: r.mtime_ms,
+            size: r.size,
+        }
+    }
+}
+
+/// Imagen base de `names.idx`: v1 heredada o v2 compacta.
+pub enum BaseImage {
+    V1(IndexImage),
+    V2(IndexImageV2),
+}
+
+impl BaseImage {
+    #[inline]
+    pub fn count(&self) -> usize {
+        match self {
+            BaseImage::V1(img) => img.count(),
+            BaseImage::V2(img) => img.count(),
+        }
+    }
+
+    #[inline]
+    pub fn file_len(&self) -> u64 {
+        match self {
+            BaseImage::V1(img) => img.file_len(),
+            BaseImage::V2(img) => img.file_len(),
+        }
+    }
+
+    #[inline]
+    pub fn generation(&self) -> u64 {
+        match self {
+            BaseImage::V1(img) => img.header.generation,
+            BaseImage::V2(img) => img.header.generation,
+        }
+    }
+
+    #[inline]
+    pub fn base_id(&self) -> [u8; 16] {
+        match self {
+            BaseImage::V1(img) => img.header.base_id,
+            BaseImage::V2(img) => img.header.base_id,
+        }
+    }
+
+    #[inline]
+    pub fn timestamp_ms(&self) -> i64 {
+        match self {
+            BaseImage::V1(img) => img.header.timestamp_ms,
+            BaseImage::V2(img) => img.header.timestamp_ms,
+        }
+    }
+
+    #[inline]
+    pub fn warnings(&self) -> u64 {
+        match self {
+            BaseImage::V1(img) => img.header.warnings,
+            BaseImage::V2(img) => img.header.warnings,
+        }
+    }
+
+    #[inline]
+    pub fn roots_wtf8(&self) -> &[Vec<u8>] {
+        match self {
+            BaseImage::V1(img) => img.roots_wtf8(),
+            BaseImage::V2(img) => img.roots_wtf8(),
+        }
+    }
+
+    #[inline]
+    pub fn is_v2(&self) -> bool {
+        matches!(self, BaseImage::V2(_))
+    }
+
+    #[inline]
+    pub fn format_version(&self) -> u32 {
+        match self {
+            BaseImage::V1(_) => 1,
+            BaseImage::V2(_) => 2,
+        }
+    }
+
+    #[inline]
+    pub fn record_meta(&self, i: usize) -> RecordMeta<'_> {
+        match self {
+            BaseImage::V1(img) => RecordMeta::from_v1(img.record(i)),
+            BaseImage::V2(img) => {
+                let r = img.record(i);
+                RecordMeta {
+                    index: r.index,
+                    dir_orig: &img.dirs[r.dir_id as usize],
+                    name_orig: r.orig,
+                    dir_fold: &img.dirs_fold[r.dir_id as usize],
+                    name_fold: r.fold,
+                    ext: r.ext,
+                    flags: u32::from(r.flags & codec_v2::FLAG_CLOUD_V2),
+                    attrs: r.attrs,
+                    mtime_ms: r.mtime_ms,
+                    size: r.size,
+                }
+            }
+        }
+    }
+
+    pub fn build_record(&self, i: usize) -> BuildRecord {
+        match self {
+            BaseImage::V1(img) => record_to_build(&img.record(i)),
+            BaseImage::V2(img) => img.to_build_record(i),
+        }
+    }
+
+    pub fn key_owned(&self, i: usize) -> (Vec<u8>, Vec<u8>) {
+        match self {
+            BaseImage::V1(img) => {
+                let (f, o) = img.key(i);
+                (f.to_vec(), o.to_vec())
+            }
+            BaseImage::V2(img) => {
+                let r = img.record(i);
+                let f = codec_v2::join_dir_name(&img.dirs_fold[r.dir_id as usize], r.fold);
+                let o = codec_v2::join_dir_name(&img.dirs[r.dir_id as usize], r.orig);
+                (f, o)
+            }
+        }
+    }
+
+    pub fn find_key(&self, fold: &[u8], orig: &[u8]) -> Result<usize, usize> {
+        match self {
+            BaseImage::V1(img) => img.find_key(fold, orig),
+            BaseImage::V2(img) => img.find_key(fold, orig),
+        }
+    }
+
+    pub fn find_fold_lower_bound(&self, prefix: &[u8]) -> usize {
+        match self {
+            BaseImage::V1(img) => {
+                let mut lo = 0usize;
+                let mut hi = img.count();
+                while lo < hi {
+                    let mid = (lo + hi) / 2;
+                    let (fold, _) = img.key(mid);
+                    if fold.cmp(prefix) == Ordering::Less {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                lo
+            }
+            BaseImage::V2(img) => img.find_fold_lower_bound(prefix),
+        }
+    }
+
+    #[inline]
+    pub fn fold_starts_with(&self, i: usize, prefix: &[u8]) -> bool {
+        match self {
+            BaseImage::V1(img) => img.key(i).0.starts_with(prefix),
+            BaseImage::V2(img) => img.fold_starts_with(i, prefix),
+        }
+    }
+}
+
+/// Detecta el formato leyendo el magic y abre la imagen base correspondiente.
+fn open_base_image(path: &Path) -> Result<BaseImage, String> {
+    let mut magic = [0u8; 8];
+    {
+        let mut f = std::fs::File::open(path)
+            .map_err(|e| format!("No se pudo abrir «{}»: {}.", path.display(), e))?;
+        let n = f
+            .read(&mut magic)
+            .map_err(|e| format!("No se pudo leer «{}»: {}.", path.display(), e))?;
+        if n < 8 {
+            return Err(format!("{} (archivo truncado)", ERR_CORRUPTO));
+        }
+    }
+    if &magic == MAGIC_V2 {
+        Ok(BaseImage::V2(IndexImageV2::open(path)?))
+    } else if &magic == MAGIC_BASE {
+        Ok(BaseImage::V1(IndexImage::open(path, false)?))
+    } else {
+        Err(format!("{} (magic desconocido)", ERR_CORRUPTO))
+    }
+}
+
+/// Instantánea inmutable: base mmap (v1 o v2) + overlay delta opcional resuelto con bitset.
 pub struct Snapshot {
-    pub base: Arc<IndexImage>,
+    pub base: Arc<BaseImage>,
     pub delta: Option<Arc<IndexImage>>,
     pub generation: u64,
     pub base_id: [u8; 16],
@@ -31,14 +257,14 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn from_images(base: Arc<IndexImage>, delta: Option<Arc<IndexImage>>) -> Snapshot {
+    pub fn from_images(base: Arc<BaseImage>, delta: Option<Arc<IndexImage>>) -> Snapshot {
         let base_count = base.count();
         let mut hidden = vec![0u64; base_count.div_ceil(64)];
         let mut hidden_count: u64 = 0;
         let mut delta_live = Vec::new();
-        let mut generation = base.header.generation;
-        let mut timestamp_ms = base.header.timestamp_ms;
-        let mut warnings = base.header.warnings;
+        let mut generation = base.generation();
+        let mut timestamp_ms = base.timestamp_ms();
+        let mut warnings = base.warnings();
         let mut total_bytes = base.file_len();
         if let Some(d) = &delta {
             generation = d.header.generation;
@@ -57,7 +283,6 @@ impl Snapshot {
                             hidden[word] |= bit;
                             hidden_count += 1;
                         }
-                        // Un reemplazo sigue vivo en el delta; un tombstone solo oculta la base.
                         if !r.is_tombstone() {
                             delta_live.push(i);
                         }
@@ -71,7 +296,7 @@ impl Snapshot {
             }
         }
         let live_count = base_count as u64 - hidden_count + delta_live.len() as u64;
-        let base_id = base.header.base_id;
+        let base_id = base.base_id();
         Snapshot {
             base,
             delta,
@@ -105,16 +330,15 @@ impl Snapshot {
             .collect()
     }
 
-    /// Registro live por índice global compacto (0..live_count).
-    pub fn live_record(&self, mut live_idx: usize) -> Option<codec::RecordRef<'_>> {
+    /// Registro live por índice global compacto (0..live_count) como `BuildRecord`.
+    pub fn live_record(&self, mut live_idx: usize) -> Option<BuildRecord> {
         let base_count = self.base.count();
         if live_idx < base_count {
-            // Recorrer base saltando ocultos.
             let mut skipped = 0usize;
             for i in 0..base_count {
                 if !self.is_hidden(i) {
                     if skipped == live_idx {
-                        return Some(self.base.record(i));
+                        return Some(self.base.build_record(i));
                     }
                     skipped += 1;
                 }
@@ -125,22 +349,20 @@ impl Snapshot {
         }
         let d = self.delta.as_ref()?;
         let di = *self.delta_live.get(live_idx)?;
-        Some(d.record(di))
+        Some(record_to_build(&d.record(di)))
     }
 
-    /// Todos los registros vivos como BuildRecord (para compactación o tests).
+    /// Todos los registros vivos como `BuildRecord` (para compactación, migración o tests).
     pub fn live_build_records(&self) -> Vec<BuildRecord> {
         let mut out = Vec::with_capacity(self.live_count as usize);
         for i in 0..self.base.count() {
             if !self.is_hidden(i) {
-                let r = self.base.record(i);
-                out.push(record_to_build(&r));
+                out.push(self.base.build_record(i));
             }
         }
         if let Some(d) = &self.delta {
             for &di in &self.delta_live {
-                let r = d.record(di);
-                out.push(record_to_build(&r));
+                out.push(record_to_build(&d.record(di)));
             }
         }
         out
@@ -163,18 +385,15 @@ fn record_to_build(r: &codec::RecordRef<'_>) -> BuildRecord {
 pub fn load_snapshot(dir: &Path) -> Result<Option<Arc<Snapshot>>, String> {
     let base_path = dir.join(INDEX_FILE);
     if !base_path.exists() {
-        // Índice ausente pero delta huérfano: se ignora.
         return Ok(None);
     }
-    let base = Arc::new(IndexImage::open(&base_path, false)?);
+    let base = Arc::new(open_base_image(&base_path)?);
     let delta_path = dir.join(DELTA_FILE);
     let mut delta = None;
     if delta_path.exists() {
         match IndexImage::open(&delta_path, true) {
             Ok(d) => {
-                if d.header.base_id == base.header.base_id
-                    && d.header.generation > base.header.generation
-                {
+                if d.header.base_id == base.base_id() && d.header.generation > base.generation() {
                     delta = Some(Arc::new(d));
                 }
             }
@@ -269,7 +488,7 @@ pub fn publish_file(
         )
     })?;
     static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let n = COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
     let tmp = dir.join(format!("{}.tmp.{}.{}", name, std::process::id(), n));
     let final_path = dir.join(name);
     let write_res: Result<(), String> = (|| {
@@ -295,20 +514,14 @@ pub fn publish_file(
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    // Rename con reintentos limitados.
     let mut last_code: u32;
     let mut attempt = 0usize;
     loop {
-        let injected =
-            hooks
-                .fail_rename_times
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
-                    if v > 0 {
-                        Some(v - 1)
-                    } else {
-                        None
-                    }
-                });
+        let injected = hooks.fail_rename_times.fetch_update(
+            AtomicOrdering::SeqCst,
+            AtomicOrdering::SeqCst,
+            |v| if v > 0 { Some(v - 1) } else { None },
+        );
         let res = if injected.is_ok() {
             Err(platform::ERROR_SHARING_VIOLATION)
         } else {
@@ -399,7 +612,7 @@ impl ChangeSet {
     }
 }
 
-fn same_content(a: &BuildRecord, r: &codec::RecordRef<'_>) -> bool {
+fn same_content_meta(a: &BuildRecord, r: &RecordMeta<'_>) -> bool {
     a.flags & FLAG_CLOUD == r.flags & FLAG_CLOUD
         && a.attrs == r.attrs
         && a.mtime_ms == r.mtime_ms
@@ -452,7 +665,58 @@ type KeyPair = (Vec<u8>, Vec<u8>);
 /// Entrada neta del delta: `None` es una baja (tombstone).
 type DeltaEntry = (KeyPair, Option<BuildRecord>);
 
-/// Aplica un lote de cambios publicando un delta neto, o compactando si crece.
+/// Migra automáticamente un índice base v1 en disco a formato compacto v2.
+/// Devuelve `Ok(Some(nuevo_snapshot))` si se migró, o `Ok(None)` si ya era v2 o no existía.
+pub fn migrate_v1_to_v2(
+    dir: &Path,
+    shared: &SharedSnapshot,
+    hooks: &PublishHooks,
+) -> Result<Option<Arc<Snapshot>>, String> {
+    let Some(snap) = shared_get(shared) else {
+        return Ok(None);
+    };
+    if snap.base.is_v2() {
+        return Ok(None);
+    }
+    let recs = snap.live_build_records();
+    let roots = snap.base.roots_wtf8().to_vec();
+    let warnings = snap.warnings;
+    let new_gen = snap.generation.saturating_add(1).max(1);
+    let new_id = platform::new_guid_bytes();
+    let bytes = codec_v2::build_image_v2_from_records(
+        &new_id,
+        new_gen,
+        platform::now_unix_ms(),
+        warnings,
+        &roots,
+        recs,
+    )?;
+    drop(snap);
+    if !release_and_wait(shared, 2500) {
+        restore_shared(dir, shared);
+        return Err(
+            "No se pudo migrar el índice a v2: hay búsquedas en curso usándolo. Se reintentará."
+                .into(),
+        );
+    }
+    if let Err(e) = publish_file(dir, INDEX_FILE, &bytes, hooks) {
+        restore_shared(dir, shared);
+        return Err(e);
+    }
+    let _ = std::fs::remove_file(dir.join(DELTA_FILE));
+    let new_snap = match load_snapshot(dir) {
+        Ok(Some(s)) => s,
+        Ok(None) => return Err("El índice base desapareció tras la migración v1→v2.".into()),
+        Err(e) => {
+            restore_shared(dir, shared);
+            return Err(e);
+        }
+    };
+    shared_set(shared, Some(Arc::clone(&new_snap)));
+    Ok(Some(new_snap))
+}
+
+/// Aplica un lote de cambios publicando un delta neto, o compactando en base v2 si crece.
 /// Devuelve el snapshot vigente (el mismo si no había cambios netos).
 pub fn apply_changes(
     dir: &Path,
@@ -491,11 +755,11 @@ pub fn apply_changes(
     for (k, v) in map {
         match snap.base.find_key(&k.0, &k.1) {
             Ok(pos) => {
-                let base_rec = snap.base.record(pos);
+                let base_rec = snap.base.record_meta(pos);
                 match v {
                     None => net.push((k, None)),
                     Some(rec) => {
-                        if !same_content(&rec, &base_rec) {
+                        if !same_content_meta(&rec, &base_rec) {
                             net.push((k, Some(rec)));
                         }
                     }
@@ -508,14 +772,13 @@ pub fn apply_changes(
             }
         }
     }
-    // Si el delta neto coincide con el delta publicado no hay nada que hacer.
     let net_map: BTreeMap<KeyPair, Option<BuildRecord>> = net.iter().cloned().collect();
     if net_map == old_map {
         return Ok(snap);
     }
     let new_gen = snap.generation + 1;
     let now = platform::now_unix_ms();
-    // 3. Preparar bytes (delta o base compactada) mientras el snapshot sigue vivo.
+    // 3. Preparar bytes (delta o base v2 compactada) mientras el snapshot sigue vivo.
     enum Plan {
         Delta(Vec<u8>),
         Base(Vec<u8>),
@@ -531,7 +794,7 @@ pub fn apply_changes(
         let recs: Vec<BuildRecord> = bm.into_values().flatten().collect();
         let new_id = platform::new_guid_bytes();
         let roots = snap.base.roots_wtf8().to_vec();
-        codec::build_image(MAGIC_BASE, &new_id, new_gen, now, warnings, &roots, recs)
+        codec_v2::build_image_v2_from_records(&new_id, new_gen, now, warnings, &roots, recs)
     };
     let plan = if net.len() > DELTA_MAX_KEYS {
         Plan::Base(build_base(&snap, net)?)
@@ -599,7 +862,7 @@ pub fn apply_changes(
     }
 }
 
-/// Reconstruye la base completa (indexación inicial o `busca indexar`), con id nuevo.
+/// Reconstruye la base completa en formato v2 (indexación inicial o `busca indexar`).
 pub fn write_full_index(
     dir: &Path,
     records: Vec<BuildRecord>,
@@ -611,8 +874,7 @@ pub fn write_full_index(
     let prev_gen = shared_get(shared).map(|s| s.generation).unwrap_or(0);
     let generation = prev_gen.saturating_add(1).max(1);
     let base_id = platform::new_guid_bytes();
-    let bytes = codec::build_image(
-        MAGIC_BASE,
+    let bytes = codec_v2::build_image_v2_from_records(
         &base_id,
         generation,
         platform::now_unix_ms(),

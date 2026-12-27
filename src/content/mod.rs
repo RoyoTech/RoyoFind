@@ -159,7 +159,7 @@ impl TantivyContentIndex {
         for i in 0..snap.live_count {
             if let Some(rec) = snap.live_record(i as usize) {
                 let ruta =
-                    platform::display_string(&platform::wtf8_to_os(rec.orig).unwrap_or_default());
+                    platform::display_string(&platform::wtf8_to_os(&rec.orig).unwrap_or_default());
                 rutas_en_index.insert(ruta.clone());
 
                 // Solo indexar archivos de texto/documento (no binarios).

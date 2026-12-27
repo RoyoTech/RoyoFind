@@ -356,7 +356,12 @@ fn cmd_estado(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
     }
     let _ = writeln!(out, "Registros vivos: {}", snap.live_count);
     let _ = writeln!(out, "Generación: {}", snap.generation);
-    let _ = writeln!(out, "Base: {}", hex_id(&snap.base_id));
+    let _ = writeln!(
+        out,
+        "Formato: v{} | Base: {}",
+        snap.base.format_version(),
+        hex_id(&snap.base_id)
+    );
     let _ = writeln!(
         out,
         "Actualizado: {}",

@@ -10,8 +10,8 @@ use nucleo_matcher::{Config, Matcher, Utf32Str};
 use rayon::prelude::*;
 use serde::Serialize;
 
-use crate::index::codec::{name_start, IndexImage, RecordRef};
-use crate::index::store::Snapshot;
+use crate::index::codec_v2::{cmp_joined_pair, join_dir_name};
+use crate::index::store::{BaseImage, RecordMeta, Snapshot};
 use crate::platform;
 use crate::query::Query;
 
@@ -54,9 +54,10 @@ impl SearchOutput {
 }
 
 struct Hit<'a> {
-    fold: &'a [u8],
-    orig: &'a [u8],
+    dir_fold: &'a [u8],
     name_fold: &'a [u8],
+    dir_orig: &'a [u8],
+    name_orig: &'a [u8],
     ext: &'a str,
     mtime_ms: i64,
     size: u64,
@@ -77,8 +78,8 @@ fn cmp_hits(a: &Hit<'_>, b: &Hit<'_>) -> Ordering {
         .then(b.fuzzy_score.cmp(&a.fuzzy_score))
         .then(a.name_fold.len().cmp(&b.name_fold.len()))
         .then(b.mtime_ms.cmp(&a.mtime_ms))
-        .then(a.fold.cmp(b.fold))
-        .then(a.orig.cmp(b.orig))
+        .then_with(|| cmp_joined_pair(a.dir_fold, a.name_fold, b.dir_fold, b.name_fold))
+        .then_with(|| cmp_joined_pair(a.dir_orig, a.name_orig, b.dir_orig, b.name_orig))
 }
 
 fn is_word_start(hay: &[u8], pos: usize) -> bool {
@@ -89,7 +90,21 @@ fn is_word_start(hay: &[u8], pos: usize) -> bool {
     !(prev.is_ascii_alphanumeric() || prev >= 0x80 || prev == b'_')
 }
 
-fn filters_match(rec: &RecordRef<'_>, q: &Query) -> bool {
+/// Busca `needle` dentro de `(dir + sep + name)` evitando asignar salvo si cruza la barra.
+#[inline]
+fn path_contains(dir: &[u8], name: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    if memmem::find(dir, needle).is_some() || memmem::find(name, needle).is_some() {
+        return true;
+    }
+    // Solo si el needle podría cruzar la frontera `dir\name`.
+    let joined = join_dir_name(dir, name);
+    memmem::find(&joined, needle).is_some()
+}
+
+fn filters_match(rec: &RecordMeta<'_>, q: &Query) -> bool {
     if !q.ext_include.is_empty() && !q.ext_include.iter().any(|e| e == rec.ext) {
         return false;
     }
@@ -107,29 +122,25 @@ fn filters_match(rec: &RecordRef<'_>, q: &Query) -> bool {
         }
     }
     for r in &q.rutas {
-        let hay: &[u8] = if q.exacto { rec.orig } else { rec.fold };
-        if memmem::find(hay, r.needle.as_bytes()).is_none() {
+        let needle = r.needle.as_bytes();
+        let ok = if q.exacto {
+            path_contains(rec.dir_orig, rec.name_orig, needle)
+        } else {
+            path_contains(rec.dir_fold, rec.name_fold, needle)
+        };
+        if !ok {
             return false;
         }
     }
     true
 }
 
-fn orig_name(orig: &[u8]) -> &[u8] {
-    let ns = name_start(orig);
-    if ns >= orig.len() {
-        &[]
-    } else {
-        &orig[ns..]
-    }
-}
-
-fn literal_match(rec: &RecordRef<'_>, q: &Query) -> Option<(u32, u32)> {
+fn literal_match(rec: &RecordMeta<'_>, q: &Query) -> Option<(u32, u32)> {
     if !filters_match(rec, q) {
         return None;
     }
     let hay: &[u8] = if q.exacto {
-        orig_name(rec.orig)
+        rec.name_orig
     } else {
         rec.name_fold
     };
@@ -182,7 +193,7 @@ impl FuzzyPrep {
 
     fn check(
         &self,
-        rec: &RecordRef<'_>,
+        rec: &RecordMeta<'_>,
         q: &Query,
         matcher: &mut Matcher,
         buf: &mut Vec<char>,
@@ -212,7 +223,7 @@ impl FuzzyPrep {
 }
 
 fn make_hit<'a>(
-    rec: &RecordRef<'a>,
+    rec: &RecordMeta<'a>,
     fuzzy: bool,
     class_sum: u32,
     pos_sum: u32,
@@ -220,9 +231,10 @@ fn make_hit<'a>(
     from_delta: bool,
 ) -> Hit<'a> {
     Hit {
-        fold: rec.fold,
-        orig: rec.orig,
+        dir_fold: rec.dir_fold,
         name_fold: rec.name_fold,
+        dir_orig: rec.dir_orig,
+        name_orig: rec.name_orig,
         ext: rec.ext,
         mtime_ms: rec.mtime_ms,
         size: rec.size,
@@ -244,7 +256,7 @@ fn scan_phase<'a>(
     limit: Option<usize>,
 ) -> (Vec<Hit<'a>>, u64) {
     let prep = if fuzzy { Some(FuzzyPrep::new(q)) } else { None };
-    let base: &'a IndexImage = &snap.base;
+    let base: &'a BaseImage = &snap.base;
     let n = base.count();
     let n_chunks = n.div_ceil(CHUNK);
     let prep_ref = &prep;
@@ -263,7 +275,7 @@ fn scan_phase<'a>(
                     if snap_ref.is_hidden(i) {
                         continue;
                     }
-                    let rec = base.record(i);
+                    let rec = base.record_meta(i);
                     if let Some(score) =
                         prep_ref
                             .as_ref()
@@ -279,7 +291,7 @@ fn scan_phase<'a>(
                     if snap_ref.is_hidden(i) {
                         continue;
                     }
-                    let rec = base.record(i);
+                    let rec = base.record_meta(i);
                     if let Some((cl, ps)) = literal_match(&rec, q) {
                         count += 1;
                         local.push(make_hit(&rec, false, cl, ps, 0, false));
@@ -301,7 +313,7 @@ fn scan_phase<'a>(
         let mut matcher = Matcher::new(Config::DEFAULT);
         let mut buf: Vec<char> = Vec::with_capacity(256);
         for &di in &snap.delta_live {
-            let rec = d.record(di);
+            let rec = RecordMeta::from_v1(d.record(di));
             if fuzzy {
                 if let Some(score) =
                     prep_ref
@@ -320,10 +332,11 @@ fn scan_phase<'a>(
         hits.append(&mut local);
     }
     // Top-K acotado: particionar sin ordenar todo, luego ordenar solo el corte.
-    // Evita ordenar millones de hits en consultas amplias (p. ej. "file" sobre 1.5M).
     if let Some(k) = limit {
         let len = hits.len();
-        if len > k {
+        if k == 0 {
+            hits.clear();
+        } else if len > k {
             hits.select_nth_unstable_by(k - 1, cmp_hits);
             hits.truncate(k);
         }
@@ -349,7 +362,7 @@ pub fn search(snap: &Snapshot, q: &Query, limit: Option<usize>) -> SearchOutput 
             }
         }
     }
-    let resultados: Vec<Resultado> = hits.iter().map(|h| materialize(h)).collect();
+    let resultados: Vec<Resultado> = hits.iter().map(materialize).collect();
     SearchOutput {
         version: JSON_VERSION,
         generacion: snap.generation,
@@ -359,23 +372,16 @@ pub fn search(snap: &Snapshot, q: &Query, limit: Option<usize>) -> SearchOutput 
 }
 
 fn materialize(h: &Hit<'_>) -> Resultado {
-    let orig_os = platform::wtf8_to_os(h.orig).unwrap_or_default();
+    let orig_bytes = join_dir_name(h.dir_orig, h.name_orig);
+    let orig_os = platform::wtf8_to_os(&orig_bytes).unwrap_or_default();
     let ruta = platform::display_string(&orig_os);
-    let ns = name_start(h.orig);
-    let nombre = if ns < h.orig.len() {
-        platform::display_string(&platform::wtf8_to_os(&h.orig[ns..]).unwrap_or_default())
+    let nombre = if !h.name_orig.is_empty() {
+        platform::display_string(&platform::wtf8_to_os(h.name_orig).unwrap_or_default())
     } else {
         ruta.clone()
     };
-    let carpeta = if ns > 0 {
-        let mut folder = &h.orig[..ns - 1];
-        let mut tmp: Vec<u8>;
-        if folder.last() == Some(&b':') {
-            tmp = folder.to_vec();
-            tmp.push(b'\\');
-            folder = &tmp;
-        }
-        platform::display_string(&platform::wtf8_to_os(folder).unwrap_or_default())
+    let carpeta = if !h.dir_orig.is_empty() {
+        platform::display_string(&platform::wtf8_to_os(h.dir_orig).unwrap_or_default())
     } else {
         String::new()
     };

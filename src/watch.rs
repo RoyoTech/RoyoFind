@@ -188,26 +188,13 @@ fn keys_with_fold_prefix(snap: &Snapshot, prefix: &[u8]) -> Vec<(Vec<u8>, Vec<u8
     let mut out = Vec::new();
     let base = &snap.base;
     let n = base.count();
-    // Búsqueda binaria del primer registro con fold >= prefix.
-    let mut lo = 0usize;
-    let mut hi = n;
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let (fold, _) = base.key(mid);
-        if fold < prefix {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    let mut i = lo;
+    let mut i = base.find_fold_lower_bound(prefix);
     while i < n {
-        let (fold, orig) = base.key(i);
-        if !fold.starts_with(prefix) {
+        if !base.fold_starts_with(i, prefix) {
             break;
         }
         if !snap.is_hidden(i) {
-            out.push((fold.to_vec(), orig.to_vec()));
+            out.push(base.key_owned(i));
         }
         i += 1;
     }
@@ -631,6 +618,26 @@ fn worker_main(
             }
         }
     } else {
+        // Migración automática v1 → v2 si el índice existente es formato heredado.
+        match store::migrate_v1_to_v2(&dir, &shared, &hooks) {
+            Ok(Some(migrated)) => {
+                stats.base_pubs.fetch_add(1, Ordering::Relaxed);
+                if verbose {
+                    send(
+                        &tx,
+                        WatchMsg::Error(format!(
+                            "Índice migrado automáticamente de v1 a v2 ({} archivos)",
+                            migrated.live_count
+                        )),
+                    );
+                }
+                send(&tx, WatchMsg::Snapshot(migrated));
+            }
+            Ok(None) => {}
+            Err(e) => {
+                send(&tx, WatchMsg::Error(e));
+            }
+        }
         // Con índice existente: reconciliar diferencias (cambios offline).
         let gen_prev = store::shared_get(&shared)
             .map(|s| s.generation)
