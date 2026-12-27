@@ -89,6 +89,12 @@ pub struct RoyoApp {
     // apps quick-launch (cargado en segundo plano)
     apps_rx: Receiver<Vec<crate::apps::App>>,
     installed_apps: Vec<crate::apps::App>,
+    // búsqueda en contenido (Tantivy, carga perezosa bajo demanda)
+    search_content: bool,
+    content_index: Option<Arc<crate::content::TantivyContentIndex>>,
+    // atajo global opcional configurado en %APPDATA%\RoyoFind\shortcuts.txt
+    hotkey_rx: Receiver<()>,
+    _hotkey: Option<crate::shortcuts::HotkeyListener>,
     // ui
     focus_search: bool,
     scroll_to_selected: bool,
@@ -126,6 +132,18 @@ impl RoyoApp {
                 let _ = apps_tx.send(list);
             })
             .ok();
+        let (hotkey_tx, hotkey_rx) = channel();
+        let hotkey_ctx = cc.egui_ctx.clone();
+        let launch_sc = {
+            use crate::shortcuts::ShortcutCatalog;
+            crate::shortcuts::shortcut_catalog()
+                .shortcut_for(crate::shortcuts::LAUNCH_SHORTCUT_ID)
+                .unwrap_or_else(crate::shortcuts::Shortcut::none)
+        };
+        let hotkey = crate::shortcuts::start_hotkey_listener(launch_sc, move || {
+            let _ = hotkey_tx.send(());
+            hotkey_ctx.request_repaint();
+        });
         let mut app = RoyoApp {
             paths,
             config,
@@ -156,6 +174,10 @@ impl RoyoApp {
             pending_search: false,
             apps_rx,
             installed_apps: Vec::new(),
+            search_content: false,
+            content_index: None,
+            hotkey_rx,
+            _hotkey: hotkey,
             focus_search: true,
             scroll_to_selected: false,
             pending_open: None,
@@ -319,7 +341,11 @@ impl RoyoApp {
         let Some(snap) = store::shared_get(&self.shared) else {
             return;
         };
-        let text = self.effective_text();
+        let text = if self.search_content {
+            format!("__contenido__:{}", self.query.trim())
+        } else {
+            self.effective_text()
+        };
         let gen = snap.generation;
         let needs = text != self.searched_text || gen != self.searched_generation;
         if !needs {
@@ -333,6 +359,79 @@ impl RoyoApp {
         self.dirty_since = None;
         self.searched_text = text.clone();
         self.searched_generation = gen;
+        if self.search_content {
+            let raw_q = self.query.trim().to_string();
+            if raw_q.is_empty() {
+                self.results.clear();
+                self.total = 0;
+                self.selected = 0;
+                self.pending_search = false;
+                return;
+            }
+            if self.content_index.is_none() {
+                match crate::content::TantivyContentIndex::open_or_create(&self.paths.data_dir) {
+                    Ok(idx) => self.content_index = Some(idx),
+                    Err(e) => {
+                        self.toast = Some((
+                            format!("No se pudo abrir el índice de contenido: {e}"),
+                            Instant::now(),
+                        ));
+                        self.pending_search = false;
+                        return;
+                    }
+                }
+            }
+            let Some(cidx) = self.content_index.as_ref().map(Arc::clone) else {
+                return;
+            };
+            self.search_seq += 1;
+            let seq = self.search_seq;
+            let limit = self.limit;
+            let tx = self.search_tx.clone();
+            self.pending_search = true;
+            std::thread::spawn(move || {
+                use crate::content::ContentIndex;
+                let hits = cidx.search(&raw_q, limit);
+                let total = hits.len() as u64;
+                let resultados: Vec<Resultado> = hits
+                    .into_iter()
+                    .map(|h| {
+                        let p = std::path::PathBuf::from(&h.ruta);
+                        let nombre = p
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| h.ruta.clone());
+                        let extension = p
+                            .extension()
+                            .map(|e| e.to_string_lossy().to_lowercase())
+                            .unwrap_or_default();
+                        let meta = platform::metadata_of(p.as_os_str()).ok().flatten();
+                        Resultado {
+                            ruta: h.ruta.clone(),
+                            nombre,
+                            carpeta: h.snippet,
+                            extension,
+                            tamano_bytes: meta.as_ref().map(|m| m.size).unwrap_or(0),
+                            modificado_ms: meta.as_ref().map(|m| m.mtime_ms).unwrap_or(0),
+                            nube: meta.as_ref().is_some_and(|m| {
+                                platform::is_cloud_placeholder(m.attrs, m.reparse_tag)
+                            }),
+                            coincidencia: "contenido",
+                            original: p,
+                        }
+                    })
+                    .collect();
+                let _ = tx.send(SearchMsg::Done {
+                    seq,
+                    generation: gen,
+                    total,
+                    resultados,
+                    error: None,
+                });
+            });
+            ctx.request_repaint_after(Duration::from_millis(25));
+            return;
+        }
         if text.trim().is_empty() {
             self.results.clear();
             self.total = 0;
@@ -538,6 +637,19 @@ impl RoyoApp {
                         self.dirty_since = Some(Instant::now());
                     }
                 });
+            ui.add_space(10.0);
+            if ui
+                .checkbox(
+                    &mut self.search_content,
+                    RichText::new("Contenido").size(13.0).color(SECONDARY),
+                )
+                .on_hover_text("Buscar dentro del texto de documentos indexados")
+                .changed()
+            {
+                self.searched_text.clear();
+                self.dirty_since = Some(Instant::now());
+                self.selected = 0;
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 egui::ComboBox::from_id_salt("royofind_sort")
                     .selected_text(RichText::new(self.sort.label()).size(13.0))
@@ -1030,6 +1142,11 @@ impl eframe::App for RoyoApp {
         self.drain_search();
         if let Ok(list) = self.apps_rx.try_recv() {
             self.installed_apps = list;
+        }
+        if self.hotkey_rx.try_recv().is_ok() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            self.focus_search = true;
         }
         self.handle_keys(ctx);
         self.maybe_start_search(ctx);

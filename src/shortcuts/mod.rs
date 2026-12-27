@@ -323,6 +323,87 @@ pub fn unregister_hotkey(hwnd: isize, id: i32) {
     }
 }
 
+/// Identificador lógico del atajo para traer RoyoFind al frente.
+pub const LAUNCH_SHORTCUT_ID: &str = "launch_search";
+
+/// Hilo dedicado que escucha un atajo global (`RegisterHotKey` sin ventana) y ejecuta `on_press`.
+/// Se detiene y da de baja el atajo automáticamente al hacer `drop`.
+pub struct HotkeyListener {
+    thread_id: u32,
+    join: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for HotkeyListener {
+    fn drop(&mut self) {
+        if self.thread_id != 0 {
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostThreadMessageW(
+                    self.thread_id,
+                    windows::Win32::UI::WindowsAndMessaging::WM_QUIT,
+                    windows::Win32::Foundation::WPARAM(0),
+                    windows::Win32::Foundation::LPARAM(0),
+                );
+            }
+        }
+        if let Some(j) = self.join.take() {
+            let _ = j.join();
+        }
+    }
+}
+
+/// Arranca un listener para un atajo global. Devuelve `None` si `shortcut` es `none`
+/// o si Windows rechazó el registro (p. ej. ya está en uso por otra aplicación).
+pub fn start_hotkey_listener(
+    shortcut: Shortcut,
+    on_press: impl Fn() + Send + 'static,
+) -> Option<HotkeyListener> {
+    if shortcut.is_none() {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<Option<u32>>();
+    let join = std::thread::Builder::new()
+        .name("royofind-hotkey".into())
+        .spawn(move || {
+            use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+            const HOTKEY_ID: i32 = 1;
+            let ok = unsafe {
+                RegisterHotKey(
+                    None,
+                    HOTKEY_ID,
+                    HOT_KEY_MODIFIERS(shortcut.mods),
+                    shortcut.vk,
+                )
+                .is_ok()
+            };
+            if !ok {
+                let _ = tx.send(None);
+                return;
+            }
+            let tid = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+            let _ = tx.send(Some(tid));
+            let mut msg = MSG::default();
+            unsafe {
+                while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    if msg.message == WM_HOTKEY && msg.wParam.0 as i32 == HOTKEY_ID {
+                        on_press();
+                    }
+                }
+                let _ = UnregisterHotKey(None, HOTKEY_ID);
+            }
+        })
+        .ok()?;
+    match rx.recv().ok()? {
+        Some(thread_id) => Some(HotkeyListener {
+            thread_id,
+            join: Some(join),
+        }),
+        None => {
+            let _ = join.join();
+            None
+        }
+    }
+}
+
 /// Envía WM_SETTINGCHANGE con timeout para evitar bloqueos si alguna ventana no responde.
 pub fn broadcast_shortcut_change() {
     let mut result: usize = 0;
