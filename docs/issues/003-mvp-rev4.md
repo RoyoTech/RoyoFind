@@ -36,7 +36,7 @@ Consolida la issue #1 (contrato antiguo, 10 criterios) y su anexo #2 «revisión
 
 - Rust stable MSVC, un crate `royofind` y binario `busca` (`busca.exe`); Windows 10/11 x86_64; sin administrador.
 - Implementar F0-F2 de `docs/PLAN.md`; no contradecir las decisiones técnicas zanjadas (mmap propio, ruta original WTF-8 vs plegada, walker Windows propio, watcher por resolución de estado, atomicidad).
-- No modificar `.pi/engineering-team/config.json` durante la misión (política de verificación congelada en `team_start`).
+- No modificar la política de verificación durante la entrega.
 - No incluir datos personales, rutas reales ni fixtures reales en el repositorio público; sin golden local versionado.
 - Interfaz y mensajes en español; la GUI no muestra terminal ni configuración avanzada.
 - No tocar el repositorio padre que contiene la carpeta del proyecto; cambios solo en RoyoFind.
@@ -55,7 +55,7 @@ Consolida la issue #1 (contrato antiguo, 10 criterios) y su anexo #2 «revisión
 - **Formato del índice** mmap propio con escritura atómica y validación estricta; no DB embebida.
 - **Raíces por defecto** perfil del usuario sin AppData + raíces extra de la config; la etiqueta de la GUI muestra `Todo (perfil y proyectos)` cuando hay raíz extra configurada y `Todo (perfil)` si no.
 - **Benchmark** el gate de rendimiento se verifica con el corpus sintético versionado (`busca bench --sintetico`), sin datos personales; el golden real (37 PDF / 25 hits) es verificación manual del owner fuera del repo.
-- **Verificación** los comandos automatizados son los de `.pi/engineering-team/config.json` ejecutados vía `scripts\verify.cmd`.
+- **Verificación** los comandos automatizados son `scripts\verify.cmd`.
 - **Procedencia contractual** consolida la issue #1 y el anexo #2 revisión 4 aprobada; AC-6 íntegro con pestañas Todo, PDF, Word y Texto enumeradas con comas.
 
 ## Evidencia de cierre (v1.0.0)

@@ -11,7 +11,7 @@
 | Campo | Contenido |
 |---|---|
 | Propósito | Registrar la visión integral, el marco canónico y el inventario de reutilización; abrir los Issues que gobernarán el trabajo. |
-| Restricciones | No tocar código de producto; no modificar `.pi/engineering-team/config.json`; conservar `scripts\verify.cmd` en verde. |
+| Restricciones | No tocar código de producto; conservar `scripts\verify.cmd` en verde y ejecutarlo por PR y antes de cada entrega. |
 | Criterios de aceptación | [`VISION.md`](VISION.md), [`PRINCIPIOS.md`](PRINCIPIOS.md), [`AUDITORIA-WINRUST.md`](AUDITORIA-WINRUST.md), [`REUTILIZACION.md`](REUTILIZACION.md), [`HOJA-DE-RUTA.md`](HOJA-DE-RUTA.md) y ADRs presentes; `docs/PLAN.md` y `AGENTS.md` actualizados sin contradicción silenciosa; Issues creados; `scripts\verify.cmd` en verde. |
 | Reversión | Documentación y Issues: reversión por git / cierre de Issues. |
 

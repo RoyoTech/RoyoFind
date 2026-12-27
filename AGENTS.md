@@ -19,7 +19,7 @@ El plan técnico del núcleo está en [`docs/PLAN.md`](docs/PLAN.md); la visión
   cargo clippy --all-targets -- -D warnings
   cargo test
   ```
-  En Windows se ejecutan con `scripts\verify.cmd` (antepone `%USERPROFILE%\.cargo\bin` al PATH). `.pi/engineering-team/config.json` declara esos tres comandos; **no se modifica durante una misión de Pi Engineering Team**.
+  En Windows se ejecutan con `scripts\verify.cmd` (antepone `%USERPROFILE%\.cargo\bin` al PATH). La política de verificación pertenece al propio proyecto: esos tres comandos se ejecutan por PR y antes de cada entrega.
 - `cargo build --release` debe producir `target\release\busca.exe`.
 
 ## Invariantes que no se negocian
@@ -33,12 +33,12 @@ El plan técnico del núcleo está en [`docs/PLAN.md`](docs/PLAN.md); la visión
 7. Todo local: sin red, sin telemetría, sin cuentas, sin administrador. Los tests usan corpus sintético temporal; nunca recorren el perfil real ni rutas personales.
 8. El repo público no debe contener nombres de usuario, rutas personales, archivos reales ni credenciales. Los golden locales se ejecutan fuera del repo y solo se versionan métricas agregadas.
 9. UI y mensajes de usuario en español. La GUI no muestra terminal ni configuración avanzada; apertura de archivos/carpetas con la API de Windows, nunca con comandos construidos desde la consulta.
-10. El repo es independiente; no se toca el repositorio padre que lo contiene. Los worktrees de Pi Engineering Team (`.pi/engineering-team/worktrees/`) no se versionan.
+10. El repo es independiente; no se toca el repositorio padre que lo contiene. Los worktrees locales de desarrollo no se versionan.
 
 ## Alcance por misión
 
 - **Misión 1 (issue #1 / #3, v1.0.0):** F0–F2 del plan: esqueleto, índice de nombres, CLI, watcher y GUI mínima. Entregada; pendiente de QA independiente y prueba en Windows limpio.
-- **Evolución vigente:** la fuente de verdad del trabajo son los **Issues de GitHub** derivados de [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) (F0–F6), ejecutados con `pi-engineering-team`, PRs y QA independiente. F1 sustituye el alcance anterior de F3 (extracción aislada multiformato + Tantivy + manifest robusto).
+- **Evolución vigente:** la fuente de verdad del trabajo son los **Issues de GitHub** derivados de [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) (F0–F6), ejecutados mediante PRs y QA independiente de RoyoFind. F1 sustituye el alcance anterior de F3 (extracción aislada multiformato + Tantivy + manifest robusto).
 - **F4 y capacidades opt-in:** solo con necesidad demostrada, contrato ACA independiente y reversión verificable; las que modifiquen Windows requieren activación explícita ([`docs/adr/0003-elevacion-y-reversion.md`](docs/adr/0003-elevacion-y-reversion.md)).
 
 ## Verificación y datos

@@ -16,7 +16,7 @@ Construir el MVP v1 de RoyoFind en Rust para Windows: índice local de nombres d
 
 | ID | Criterio | Verificación |
 | --- | --- | --- |
-| AC-1 | El proyecto compila en release MSVC (`cargo build --release` produce `target\release\busca.exe`) y `scripts\verify.cmd` pasa en verde: `fmt --check`, `clippy --all-targets -- -D warnings`, `test`. | `scripts\verify.cmd` (comandos declarados en `.pi/engineering-team/config.json`) |
+| AC-1 | El proyecto compila en release MSVC (`cargo build --release` produce `target\release\busca.exe`) y `scripts\verify.cmd` pasa en verde: `fmt --check`, `clippy --all-targets -- -D warnings`, `test`. | `scripts\verify.cmd` |
 | AC-2 | `busca indexar` recorre las raíces configuradas (por defecto perfil del usuario sin AppData + raíces extra de `%APPDATA%\RoyoFind\config.toml`), poda las exclusiones por defecto, no sigue junctions/symlinks de directorio (sí atraviesa Cloud Files), soporta rutas >260 y nombres WTF-8, y escribe `names.idx` de forma atómica con cabecera, versión y checksum; un índice corrupto o de versión desconocida falla con error claro y sin panic. | Tests unitarios e integración con corpus sintético temporal (incluye corrupción, junction y rutas largas) |
 | AC-3 | `busca <consulta>` exige todos los términos en el nombre base, plegado minúsculas+acentos (NFC/NFD equivalentes), `--exacto`, frases entre comillas, filtros `ext:`, `tamano:`, `fecha:`, `ruta:`, `--json` con esquema estable, `--solo-rutas`, ranking determinista y códigos de salida 0/1/2. | Tests unitarios y de integración con corpus sintético |
 | AC-4 | `busca bench --sintetico --registros 500000 --json` genera un índice temporal con rutas ficticias y reporta p50/p95 de motor y CLI, RSS y tamaño; en caliente: p95 del motor < 50 ms, p95 del proceso CLI < 150 ms, índice ≤ 200 MB. | `busca bench --sintetico --registros 500000 --json` |
@@ -31,7 +31,7 @@ Construir el MVP v1 de RoyoFind en Rust para Windows: índice local de nombres d
 
 - Rust stable MSVC, un crate `royofind` y binario `busca` (`busca.exe`); Windows 10/11 x86_64; sin administrador.
 - Implementar F0–F2 de `docs/PLAN.md`; no contradecir las decisiones técnicas zanjadas (mmap propio, ruta original WTF-8 vs plegada, walker Windows propio, watcher por resolución de estado, atomicidad).
-- No modificar `.pi/engineering-team/config.json` durante la misión (la política de verificación se congela en `team_start`).
+- No modificar la política de verificación durante la entrega.
 - No incluir datos personales, rutas reales ni fixtures reales en el repo público.
 - Interfaz y mensajes en español; la GUI no muestra terminal ni configuración avanzada.
 - No tocar el repositorio padre que contiene la carpeta del proyecto.
@@ -50,4 +50,4 @@ Construir el MVP v1 de RoyoFind en Rust para Windows: índice local de nombres d
 - **Formato del índice** mmap propio con escritura atómica y validación estricta; no DB embebida.
 - **Raíces por defecto** perfil del usuario sin AppData + raíces extra de la config; la etiqueta de la GUI muestra `Todo (perfil y proyectos)` cuando hay raíz extra configurada y `Todo (perfil)` si no.
 - **Benchmark** el gate de rendimiento se verifica con el corpus sintético versionado (`busca bench --sintetico`), sin datos personales; el golden real (37 PDF / 25 hits) es verificación manual del owner fuera del repo.
-- **Verificación** los comandos automatizados son los de `.pi/engineering-team/config.json` ejecutados vía `scripts\verify.cmd`.
+- **Verificación** los comandos automatizados son `scripts\verify.cmd`.

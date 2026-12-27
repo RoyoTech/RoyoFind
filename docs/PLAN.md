@@ -138,7 +138,7 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 - **Tests deterministas en repo** con corpus sintético (`tempfile`): roundtrip del índice, plegado Unicode (acentos, ñ, mayúsculas, NFC/NFD), parser de filtros, ranking, WTF-8/emoji/rutas >260, junction (`mklink /J` en test de integración), corrupción de cabecera, atomic rename/lock, watcher (timeouts amplios), sync incremental de contenido, snippets, share violation.
 - **Golden local:** no se commitean rutas ni archivos personales. En la máquina del owner se compara contra `fd -i` (37 PDF) y `pdftotext` + `rg` (25 hits), y se cronometran indexación, consultas p50/p95, RSS y tamaño de índices. El repo solo guarda métricas agregadas (`docs/bench/`).
 - **Benchmark sintético versionado:** `busca bench --sintetico --registros 500000 --json` crea un índice temporal con rutas ficticias y reporta p50/p95 de motor y CLI, RSS y tamaño; sirve para QA reproducible sin datos personales.
-- **Puerta de calidad:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; en Windows se ejecutan vía `scripts\verify.cmd`. `.pi/engineering-team/config.json` declara los tres comandos y no se modifica durante la misión.
+- **Puerta de calidad:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; en Windows se ejecutan vía `scripts\verify.cmd`. La política de verificación pertenece al propio proyecto y no se modifica durante la entrega.
 
 ---
 
@@ -192,5 +192,5 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 1. Clonar/abrir `https://github.com/RoyoTech/RoyoFind` en una máquina Windows con el toolchain del §2.
 2. Verificar la base: `scripts\verify.cmd` (fmt, clippy, test).
 3. Comprobar que la issue #1 está abierta, con labels `status:ready` y `priority:high`.
-4. Invocar a Pi Engineering Team con `team_start` usando la issue #1, rama base `main`, `path: "designed"` y `useWorktree: true`.
+4. Abrir el Issue correspondiente en GitHub, crear una rama desde `main` y ejecutar `scripts\verify.cmd` antes de proponer el Pull Request.
 5. Aprobar el diseño del Diseñador cuando pida `approve_design`; tras BUILD/VERIFY, aceptar la entrega cuando QA esté en verde.

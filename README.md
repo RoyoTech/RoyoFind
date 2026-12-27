@@ -95,7 +95,7 @@ staging `dist\` están ignorados por git: se regeneran con el script.
 - `scripts/verify.cmd` — verificación local (fmt, clippy, tests) con el toolchain Rust MSVC.
 - `scripts/package.ps1` — empaquetado portable (AC-16).
 - `LEEME.txt` — léeme del zip portable.
-- `.pi/engineering-team/config.json` — política de verificación automatizada para Pi Engineering Team.
+- `scripts\verify.cmd` — política de verificación del proyecto (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`).
 
 ## Requisitos de desarrollo
 

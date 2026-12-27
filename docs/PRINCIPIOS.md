@@ -60,7 +60,7 @@ La independencia tecnológica debe aplicarse con criterio de ingeniería, evitan
 
 ## Aplicación a RoyoFind
 
-- Los Issues y encargos a `pi-engineering-team` siguen el formato POI: propósito, contexto, fundamentos, restricciones y criterios de aceptación verificables, sin fijar procedimiento técnico salvo que una invariante lo exija.
+- Los Issues de GitHub siguen el formato POI: propósito, contexto, fundamentos, restricciones y criterios de aceptación verificables, sin fijar procedimiento técnico salvo que una invariante lo exija.
 - La autonomía del constructor (DOI) se limita al ámbito delegado por el Issue y por [`AGENTS.md`](../AGENTS.md); cualquier cambio de propósito, de invariante o de autoridad se consulta al propietario.
 - Cada capacidad del horizonte ([`VISION.md`](VISION.md)) se diseña bajo ACA: contrato estrecho, dependencia mínima, activación/desactivación independiente, sustituibilidad y reversibilidad.
 - La reutilización directa de componentes de WinRust y de terceros se evalúa por calidad, licencia y acoplamiento, no por autoría, y se documenta en [`REUTILIZACION.md`](REUTILIZACION.md).
