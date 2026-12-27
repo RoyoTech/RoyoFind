@@ -86,6 +86,9 @@ pub struct RoyoApp {
     search_tx: Sender<SearchMsg>,
     search_rx: Receiver<SearchMsg>,
     pending_search: bool,
+    // apps quick-launch (cargado en segundo plano)
+    apps_rx: Receiver<Vec<crate::apps::App>>,
+    installed_apps: Vec<crate::apps::App>,
     // ui
     focus_search: bool,
     scroll_to_selected: bool,
@@ -114,6 +117,15 @@ impl RoyoApp {
         let scope_label = config.scope_label(&paths);
         let saved = state::load_ventana(&paths.ventana_path).unwrap_or(state::DEFAULT_RECT);
         let (tx, rx) = channel();
+        let (apps_tx, apps_rx) = channel();
+        std::thread::Builder::new()
+            .name("royofind-apps".into())
+            .spawn(move || {
+                use crate::apps::AppCatalog;
+                let list = crate::apps::windows::WindowsCatalog::new().apps();
+                let _ = apps_tx.send(list);
+            })
+            .ok();
         let mut app = RoyoApp {
             paths,
             config,
@@ -142,6 +154,8 @@ impl RoyoApp {
             search_tx: tx,
             search_rx: rx,
             pending_search: false,
+            apps_rx,
+            installed_apps: Vec::new(),
             focus_search: true,
             scroll_to_selected: false,
             pending_open: None,
@@ -572,6 +586,42 @@ impl RoyoApp {
         });
     }
 
+    fn draw_app_matches(&mut self, ui: &mut egui::Ui) {
+        let q = self.query.trim();
+        if q.is_empty() || self.installed_apps.is_empty() {
+            return;
+        }
+        let mut matches: Vec<(u8, &crate::apps::App)> = self
+            .installed_apps
+            .iter()
+            .filter_map(|a| a.score(q).map(|s| (s, a)))
+            .collect();
+        if matches.is_empty() {
+            return;
+        }
+        matches.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.lower.cmp(&b.1.lower)));
+        matches.truncate(4);
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Apps:").size(12.0).color(SECONDARY));
+            for (_, app) in matches {
+                let btn = egui::Button::new(
+                    RichText::new(format!("▸ {}", app.name))
+                        .size(12.5)
+                        .color(ACCENT_DARK),
+                )
+                .fill(WHITE)
+                .stroke(Stroke::new(1.0f32, BORDER))
+                .corner_radius(CornerRadius::same(6));
+                if ui.add(btn).on_hover_text(&app.row).clicked() {
+                    if let Err(e) = platform::shell_open(std::ffi::OsStr::new(&app.row)) {
+                        self.toast = Some((e, Instant::now()));
+                    }
+                }
+            }
+        });
+    }
+
     fn draw_list(&mut self, ui: &mut egui::Ui) {
         if self.error.is_some() {
             let msg = self.error.clone().unwrap_or_default();
@@ -978,6 +1028,9 @@ impl eframe::App for RoyoApp {
         }
         self.drain_worker();
         self.drain_search();
+        if let Ok(list) = self.apps_rx.try_recv() {
+            self.installed_apps = list;
+        }
         self.handle_keys(ctx);
         self.maybe_start_search(ctx);
 
@@ -994,6 +1047,7 @@ impl eframe::App for RoyoApp {
                 self.draw_options(ui);
                 ui.add_space(4.0);
                 self.draw_tabs(ui);
+                self.draw_app_matches(ui);
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

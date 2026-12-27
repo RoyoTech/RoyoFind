@@ -9,8 +9,7 @@
 //! - Store en %APPDATA%\RoyoFind\shortcuts.txt (`id = Mod+Tecla`, `none` desactiva)
 //! - RegistroHotKey / baja de hotkey
 //! - Detección de conflictos entre atajos
-//! - Broadcast de recarga (WM_SETTINGCHANGE) a los programas interesados
-//! - Journal pre-change para reversión (ver src/launcher_integration.rs)
+//! - Broadcast de recarga (`WM_SETTINGCHANGE`) con timeout para no colgar si una ventana no responde
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -19,7 +18,9 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS,
 };
-use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, HWND_BROADCAST, WM_SETTINGCHANGE};
+use windows::Win32::UI::WindowsAndMessaging::{
+    SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+};
 
 /// Un atajo de teclado: modificadores + tecla virtual.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,6 +152,11 @@ pub fn load_shortcuts(path: &std::path::Path) -> MemoryCatalog {
 
 /// Guarda los atajos al archivo de configuración (escritura atómica).
 pub fn save_shortcuts(path: &std::path::Path, cat: &MemoryCatalog) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
     let mut lines: Vec<String> = cat
         .entries()
         .iter()
@@ -211,7 +217,11 @@ pub fn parse_shortcut(s: &str) -> Shortcut {
                     }
                     _ => {
                         if let Some(ch) = part.chars().next() {
-                            ch as u32
+                            if ch.is_ascii_alphabetic() {
+                                ch.to_ascii_uppercase() as u32
+                            } else {
+                                ch as u32
+                            }
                         } else {
                             0
                         }
@@ -223,7 +233,7 @@ pub fn parse_shortcut(s: &str) -> Shortcut {
     Shortcut { mods, vk }
 }
 
-/// Formatea un atajo como cadena: "Win+S", "Ctrl+Alt+T", "" si es none.
+/// Formatea un atajo como cadena: "Win+S", "Ctrl+Alt+T", "none" si no está asignado.
 pub fn format_shortcut(shortcut: Shortcut) -> String {
     if shortcut.is_none() {
         return "none".to_string();
@@ -313,14 +323,18 @@ pub fn unregister_hotkey(hwnd: isize, id: i32) {
     }
 }
 
-/// Envía WM_SETTINGCHANGE para notificar a los programas interesados que los atajos cambiaron.
+/// Envía WM_SETTINGCHANGE con timeout para evitar bloqueos si alguna ventana no responde.
 pub fn broadcast_shortcut_change() {
+    let mut result: usize = 0;
     unsafe {
-        let _ = SendMessageW(
+        let _ = SendMessageTimeoutW(
             HWND_BROADCAST,
             WM_SETTINGCHANGE,
-            Some(windows::Win32::Foundation::WPARAM(0)),
-            Some(windows::Win32::Foundation::LPARAM(0)),
+            windows::Win32::Foundation::WPARAM(0),
+            windows::Win32::Foundation::LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            500,
+            Some(&mut result),
         );
     }
 }
@@ -420,5 +434,18 @@ mod tests {
             })
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parse_shortcut_lowercase_letter_maps_to_vk_alpha() {
+        let sc = parse_shortcut("win+s");
+        assert_eq!(
+            sc,
+            Shortcut {
+                mods: MOD_WIN,
+                vk: b'S' as u32
+            }
+        );
+        assert_eq!(format_shortcut(sc), "Win+S");
     }
 }

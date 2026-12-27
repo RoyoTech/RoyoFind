@@ -3,10 +3,8 @@
 //! (Store/MSIX) vía COM, pendiente de completar con la API exacta de `windows`.
 //! Detrás del contrato `AppCatalog` (ACA: sustituible, no acopla al núcleo).
 //!
-//! Reutilización directa de WinRust (`common/src/apps/*`, `common/src/launch/lnk.rs`,
-//! registro R-05 en `docs/REUTILIZACION.md`), adaptada a RoyoFind.
-//!
-//! Requiere la feature `apps` (activa el crate `windows`).
+//! Reutilización directa de WinRust (`common/src/apps/*`, `common/src/launch/lnk.rs`),
+//! adaptada a RoyoFind (sin seguir symlinks/junctions y con límite de profundidad).
 
 use crate::apps::{App, AppCatalog};
 use std::path::PathBuf;
@@ -36,14 +34,16 @@ impl AppCatalog for WindowsCatalog {
         // pendiente de la llamada COM exacta de `windows` 0.62.
         apps.extend(apps_folder_stub());
 
-        // Menú de Inicio: archivos .lnk bajo Start Menu\Programs (funcional).
+        // Menú de Inicio: archivos .lnk bajo Start Menu\Programs (sin seguir enlaces).
         for start_menu in start_menu_paths() {
-            for entry in walk_start_menu(&start_menu) {
+            for entry in walk_start_menu(&start_menu, 0) {
                 if let Some(app) = lnk_to_app(&entry) {
                     apps.push(app);
                 }
             }
         }
+        apps.sort_by(|a, b| a.lower.cmp(&b.lower).then_with(|| a.row.cmp(&b.row)));
+        apps.dedup_by(|a, b| a.lower == b.lower);
 
         apps
     }
@@ -67,26 +67,46 @@ fn start_menu_paths() -> Vec<PathBuf> {
     paths
 }
 
-/// Recorre recursivamente el Menú de Inicio buscando .lnk.
-fn walk_start_menu(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+const MAX_MENU_DEPTH: usize = 16;
+
+/// Recorre recursivamente el Menú de Inicio buscando `.lnk` (sin seguir enlaces ni bucles).
+fn walk_start_menu(dir: &std::path::Path, depth: usize) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
+    if depth >= MAX_MENU_DEPTH {
+        return out;
+    }
     if let Ok(read_dir) = std::fs::read_dir(dir) {
         for entry in read_dir.flatten() {
             let path = entry.path();
-            if path.is_dir() {
-                out.extend(walk_start_menu(&path));
-            } else if path.extension().is_some_and(|e| e == "lnk") {
-                out.push(path);
+            match crate::platform::metadata_of(path.as_os_str()) {
+                Ok(Some(meta)) if meta.is_dir => {
+                    if crate::platform::dir_is_traversable(meta.attrs, meta.reparse_tag) {
+                        out.extend(walk_start_menu(&path, depth + 1));
+                    }
+                }
+                Ok(Some(_))
+                    if path
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("lnk")) =>
+                {
+                    out.push(path);
+                }
+                _ => {}
             }
         }
     }
     out
 }
 
-/// Convierte un archivo .lnk en un `App` (sin COM, parseo ligero del nombre de archivo).
+/// Convierte un archivo `.lnk` (insensible a mayúsculas) en un `App`.
 fn lnk_to_app(path: &std::path::Path) -> Option<App> {
-    let file_name = path.file_name()?.to_string_lossy().to_string();
-    let name = file_name.strip_suffix(".lnk")?.to_string();
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+    {
+        return None;
+    }
+    let name = path.file_stem()?.to_string_lossy().to_string();
     let row = path.to_string_lossy().to_string();
     Some(App::new(name, row))
 }

@@ -28,7 +28,7 @@ pub struct App {
 
 impl App {
     pub fn new(name: String, row: String) -> Self {
-        let lower = name.to_lowercase();
+        let lower = crate::platform::fold_str(&name);
         let initials = initials(&lower);
         Self {
             name,
@@ -40,20 +40,23 @@ impl App {
 
     /// Coincidencia de búsqueda: el nombre o las iniciales contienen la consulta.
     pub fn matches(&self, q: &str) -> bool {
-        let ql = q.to_lowercase();
-        self.lower.contains(&ql) || self.initials.contains(&ql)
+        let ql = crate::platform::fold_str(q);
+        !ql.is_empty() && (self.lower.contains(&ql) || self.initials.contains(&ql))
     }
 
     /// Puntuación de relevancia: 0 = exacto/iniciales, 1 = prefijo, 2 = contiene.
     pub fn score(&self, q: &str) -> Option<u8> {
-        let ql = q.to_lowercase();
+        let ql = crate::platform::fold_str(q);
+        if ql.is_empty() {
+            return None;
+        }
         if self.lower == ql || self.initials == ql {
             return Some(0);
         }
         if self.lower.starts_with(&ql) || self.initials.starts_with(&ql) {
             return Some(1);
         }
-        if self.matches(q) {
+        if self.lower.contains(&ql) || self.initials.contains(&ql) {
             return Some(2);
         }
         None
