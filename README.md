@@ -4,25 +4,24 @@ Buscador de archivos, contenido documental y lanzador rápido nativo para Window
 
 La interfaz está pensada para que cualquier persona pueda usarla sin consola: se abre una ventana (o se invoca con un atajo global opcional), se escribe y se abre el archivo, documento o aplicación al instante.
 
-## Instalación rápida desde GitHub (sin admin, `Ctrl+Alt+F` listo siempre)
+## Descarga e instalación para Windows (recomendado)
 
-En PowerShell (Windows 10/11, 64 bits):
+### 👉 [Descargar instalador RoyoFind-Setup-v1.2.0.exe](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-Setup-v1.2.0.exe)
 
-```powershell
-irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
-```
+1. Haz clic en el enlace de arriba para descargar **`RoyoFind-Setup-v1.2.0.exe`**.
+2. Ábrelo con doble clic y sigue el asistente (no pide administrador ni consola).
+3. **Listo.** RoyoFind queda instalado, arranca silencioso con Windows y **`Ctrl + Alt + F`** funciona al instante desde cualquier ventana sin tener que abrir nada a mano.
 
-Esto instala `busca.exe` en `%LOCALAPPDATA%\Programs\RoyoFind\`, añade accesos directos en el Menú de Inicio (**RoyoFind**, **Actualizar RoyoFind**, **Desinstalar RoyoFind**) y activa el arranque silencioso (`busca.exe --oculto`) para que **`Ctrl+Alt+F`** funcione desde cualquier ventana sin abrir nada a mano.
+- En el **Menú de Inicio** tendrás: **RoyoFind**, **Actualizar RoyoFind** (actualiza desde GitHub Releases con backup de rollback) y **Desinstalar RoyoFind** (también desde *Aplicaciones instaladas* de Windows).
+- Para cambiar o desactivar el atajo: `%APPDATA%\RoyoFind\shortcuts.txt` (`launch_search = Ctrl+Alt+F` o `launch_search = none`).
 
-- Para actualizar después: abre **Actualizar RoyoFind** en el Menú de Inicio (descarga el último Release de GitHub con backup de rollback).
-- Para desinstalar: abre **Desinstalar RoyoFind** en el Menú de Inicio.
-- Para cambiar o desactivar el atajo: edita `%APPDATA%\RoyoFind\shortcuts.txt` (`launch_search = Ctrl+Alt+F` o `launch_search = none`).
+### Alternativas
 
-## Descarga portable (sin instalar nada)
-
-### 👉 [Descarga RoyoFind v1.2.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip)
-
-1. Haz clic en el enlace de arriba para descargar `RoyoFind-v1.2.0-win64.zip`.
+- **Instalación por PowerShell (sin admin)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
+  ```
+- **Versión portable (zip, sin instalar nada)**: [RoyoFind-v1.2.0-win64.zip](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip)
 2. Descomprime el archivo en cualquier carpeta (por ejemplo `%LOCALAPPDATA%\Programs\RoyoFind\`).
 3. Haz doble clic en `busca.exe`. La primera vez prepara el índice automáticamente; después busca al instante y se mantiene actualizado solo.
 
