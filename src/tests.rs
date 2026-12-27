@@ -129,9 +129,17 @@ fn codec_roundtrip_y_validacion() {
         rec("C:\\Datos\\sub\\PL0001.pdf", 123, 1_700_000_000_001, true),
         rec("C:\\Datos\\sub\\ñandú.jpg", 5, 1_700_000_000_002, false),
     ];
-    let sh = build_index(&dir, recs);
-    assert_eq!(live_of(&sh), 3);
-    assert_eq!(gen_of(&sh), 1);
+    let bytes = codec::build_image(
+        MAGIC_BASE,
+        &[1u8; 16],
+        1,
+        1_700_000_000_000,
+        0,
+        &[b"C:\\Datos".to_vec()],
+        recs,
+    )
+    .unwrap();
+    store::publish_file(&dir, "names.idx", &bytes, &PublishHooks::default()).unwrap();
     {
         let img = IndexImage::open(&dir.join("names.idx"), false).unwrap();
         assert_eq!(img.count(), 3);
@@ -164,15 +172,22 @@ fn codec_roundtrip_y_validacion() {
 fn codec_corrupto_sin_panic() {
     let td = tempfile::tempdir().unwrap();
     let dir = td.path().join("datos");
-    let sh = build_index(
-        &dir,
+    let sh = store::new_shared(None);
+    let path = dir.join("names.idx");
+    let good = codec::build_image(
+        MAGIC_BASE,
+        &[2u8; 16],
+        1,
+        10,
+        0,
+        &[b"C:\\Datos".to_vec()],
         vec![
             rec("C:\\Datos\\a.txt", 1, 10, false),
             rec("C:\\Datos\\b.txt", 2, 20, false),
         ],
-    );
-    let path = dir.join("names.idx");
-    let good = std::fs::read(&path).unwrap();
+    )
+    .unwrap();
+    store::publish_file(&dir, "names.idx", &good, &PublishHooks::default()).unwrap();
     let h = codec::validate_image_bytes(&good).unwrap();
     // Se sueltan los mmap en proceso para poder corromper el archivo en disco.
     store::shared_set(&sh, None);
@@ -1040,6 +1055,52 @@ fn snapshot_valido_se_conserva_tras_corrupcion() {
         assert_eq!(loaded.live_count, live_of(&sh2));
         assert!(loaded.delta.is_none());
     }
+}
+
+#[test]
+fn migracion_automatica_v1_a_v2_preserva_datos_y_delta() {
+    let td = tempfile::tempdir().unwrap();
+    let dir = td.path().join("datos");
+    let hooks = PublishHooks::default();
+    let recs = corpus_sintetico();
+    let roots = vec![b"C:\\Datos".to_vec()];
+    let base_id = [7u8; 16];
+    let v1_bytes =
+        codec::build_image(MAGIC_BASE, &base_id, 1, 100, 3, &roots, recs.clone()).unwrap();
+    store::publish_file(&dir, "names.idx", &v1_bytes, &hooks).unwrap();
+
+    // Añadir un delta v1 sobre la base v1 (un alta nueva).
+    let extra = rec("C:\\Datos\\nuevo_v2.txt", 200, 50, false);
+    let delta_bytes =
+        codec::build_image(MAGIC_DELTA, &base_id, 2, 200, 3, &[], vec![extra]).unwrap();
+    store::publish_file(&dir, "names.delta", &delta_bytes, &hooks).unwrap();
+
+    // Abrir como v1 y verificar lectura transparente.
+    let snap_v1 = store::load_snapshot(&dir).unwrap().unwrap();
+    assert_eq!(snap_v1.base.format_version(), 1);
+    assert_eq!(snap_v1.live_count, (recs.len() + 1) as u64);
+    let sh = store::new_shared(Some(snap_v1));
+
+    // Migrar automáticamente v1 -> v2.
+    let migrated = store::migrate_v1_to_v2(&dir, &sh, &hooks)
+        .unwrap()
+        .expect("debe migrar de v1 a v2");
+    assert_eq!(migrated.base.format_version(), 2);
+    assert_eq!(migrated.live_count, (recs.len() + 1) as u64);
+    assert!(migrated.delta.is_none());
+    assert_eq!(migrated.generation, 3);
+    assert_eq!(migrated.roots_wtf8(), roots.as_slice());
+    assert_eq!(migrated.warnings, 3);
+    assert!(!dir.join("names.delta").exists());
+
+    // Búsqueda idéntica tras la migración, incluyendo el archivo que venía del delta.
+    assert_eq!(sq(&sh, "PL0001", false, false).total, 2);
+    assert_eq!(sq(&sh, "nuevo_v2", false, false).total, 1);
+
+    // Segunda llamada a migrate_v1_to_v2 debe ser no-op.
+    assert!(store::migrate_v1_to_v2(&dir, &sh, &hooks)
+        .unwrap()
+        .is_none());
 }
 
 // ---------------------------------------------------------------------------

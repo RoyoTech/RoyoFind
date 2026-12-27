@@ -7,7 +7,8 @@ use std::process::Command;
 use std::time::Instant;
 
 use crate::config::{Paths, APP_NAME};
-use crate::index::codec::{self, BuildRecord, MAGIC_BASE};
+use crate::index::codec::{self, BuildRecord};
+use crate::index::codec_v2;
 use crate::index::store::{self, PublishHooks};
 use crate::platform;
 use crate::query::Query;
@@ -333,8 +334,7 @@ fn run_bench_inner<F: FnMut(&str)>(registros: usize, log: &mut F) -> Result<Benc
     let records = generate_corpus(registros);
     let roots = vec![b"C:\\RoyoBench\\datos".to_vec()];
     let base_id = platform::new_guid_bytes();
-    let bytes = codec::build_image(
-        MAGIC_BASE,
+    let bytes = codec_v2::build_image_v2_from_records(
         &base_id,
         1,
         platform::now_unix_ms(),
