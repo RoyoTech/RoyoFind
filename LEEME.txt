@@ -1,4 +1,4 @@
-﻿RoyoFind 1.2.1 — buscador de archivos, contenido y lanzador para Windows
+﻿RoyoFind 1.2.2 — buscador de archivos, contenido y lanzador para Windows
 ========================================================================
 
 INSTALACIÓN RÁPIDA (con Ctrl+Alt+F listo siempre y acceso para actualizar):
@@ -6,7 +6,7 @@ En PowerShell:
   irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
 
 DESCARGA PORTABLE:
-https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.1/RoyoFind-v1.2.1-win64.zip
+https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.2/RoyoFind-v1.2.2-win64.zip
 Descomprime el archivo y haz doble clic en busca.exe.
 
 SI WINDOWS TE MUESTRA «Windows protegió tu PC»:
