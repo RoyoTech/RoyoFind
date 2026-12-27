@@ -1,6 +1,7 @@
 //! CLI de `busca`: despacho de subcomandos, búsqueda, estado, indexación y vigilancia.
 
 use std::io::Write;
+use std::path::Path;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -8,6 +9,7 @@ use std::time::Instant;
 
 use crate::bench;
 use crate::config::{Config, Paths};
+use crate::content::ContentIndex;
 use crate::gui::state as fmt;
 use crate::index::store::{self, LockOutcome, PublishHooks};
 use crate::platform::{self, ConsoleWriter};
@@ -27,6 +29,7 @@ Uso:\n\
   busca indexar [-v]             Reconstruye el índice de nombres\n\
   busca vigilar [-v]             Vigila cambios y mantiene el índice al día\n\
   busca estado                   Muestra el estado del índice\n\
+  busca --texto <consulta...>    Busca dentro del contenido de los documentos\n\
   busca bench --sintetico [--registros N] [--json]\n\
 \n\
 Opciones de búsqueda:\n\
@@ -56,6 +59,7 @@ pub fn run(args: Vec<String>) -> i32 {
         "indexar" => cmd_indexar(&args[1..], &mut out, &mut err),
         "vigilar" => cmd_vigilar(&args[1..], &mut out, &mut err),
         "estado" => cmd_estado(&args[1..], &mut out, &mut err),
+        "texto" => cmd_texto(&args[1..], &mut out, &mut err),
         "bench" => {
             if args.get(1).map(|s| s.as_str()) == Some("--interno-rss") {
                 bench::run_interno_rss(&args[2..], &mut out)
@@ -109,11 +113,7 @@ fn cmd_buscar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
                 return 0;
             }
             "--texto" => {
-                let _ = writeln!(
-                    err,
-                    "Error: la búsqueda en contenido (--texto) no está disponible en esta versión de RoyoFind. Solo se busca por nombre de archivo."
-                );
-                return 2;
+                return cmd_texto(&args[1..], &mut *out, &mut *err);
             }
             other if other.starts_with("--") => {
                 let _ = writeln!(
@@ -285,7 +285,32 @@ fn cmd_indexar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
         );
     }
     store::clear_state(&paths.data_dir);
+
+    // Sincronizar el índice de contenido con el índice de nombres recién publicado.
+    // Los documentos extraídos se indexan en Tantivy para búsquedas con `busca --texto`.
+    if let Err(e) = sync_content_index(&paths.data_dir, &snap, verbose, &mut *err) {
+        let _ = writeln!(err, "Error al sincronizar índice de contenido: {}", e);
+        // No fallar la indexación de nombres por un error de contenido.
+    }
     0
+}
+
+/// Sincroniza el índice de contenido (Tantivy + content.manifest) desde el
+/// índice de nombres publicado. Solo indexa archivos de tipos de documento.
+fn sync_content_index(
+    data_dir: &Path,
+    snap: &store::Snapshot,
+    verbose: bool,
+    err: &mut dyn Write,
+) -> tantivy::Result<usize> {
+    use crate::content::TantivyContentIndex;
+
+    let content_index = TantivyContentIndex::open_or_create(data_dir)?;
+    let count = content_index.sync_from_snapshot(snap)?;
+    if verbose {
+        let _ = writeln!(err, "  Índice de contenido: {} documentos indexados", count);
+    }
+    Ok(count)
 }
 
 fn cmd_estado(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -347,6 +372,59 @@ fn cmd_estado(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
 
 fn hex_id(id: &[u8; 16]) -> String {
     id.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+fn cmd_texto(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    if args.is_empty() {
+        let _ = writeln!(
+            err,
+            "Error: «busca --texto» requiere una consulta. Uso: busca --texto <consulta>"
+        );
+        return 2;
+    }
+    let frase = args.join(" ");
+    let (paths, _cfg) = match load_setup(err) {
+        Ok(v) => v,
+        Err(c) => return c,
+    };
+    let snap = match store::load_snapshot(&paths.data_dir) {
+        Ok(Some(s)) => s,
+        Ok(None) => {
+            let _ = writeln!(
+                err,
+                "Error: todavía no hay índice de nombres. Ejecuta «busca indexar» primero."
+            );
+            return 2;
+        }
+        Err(e) => {
+            let _ = writeln!(err, "Error: {}", e);
+            return 2;
+        }
+    };
+    let content_index = match crate::content::TantivyContentIndex::open_or_create(&paths.data_dir) {
+        Ok(idx) => idx,
+        Err(e) => {
+            let _ = writeln!(err, "Error al abrir el índice de contenido: {}", e);
+            return 2;
+        }
+    };
+    // Sincronizar contenido desde names.idx (indexar archivos nuevos o modificados).
+    if let Err(e) = content_index.sync_from_snapshot(&snap) {
+        let _ = writeln!(err, "Error al sincronizar contenido: {}", e);
+        return 2;
+    }
+    let hits = content_index.search(&frase, 100);
+    if hits.is_empty() {
+        let _ = writeln!(
+            err,
+            "Sin resultados en el contenido de los documentos. Prueba con otra palabra."
+        );
+        return 1;
+    }
+    for hit in &hits {
+        let _ = writeln!(out, "{}  {}", hit.ruta, hit.snippet);
+    }
+    0
 }
 
 fn cmd_vigilar(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {

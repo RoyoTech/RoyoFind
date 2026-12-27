@@ -173,11 +173,37 @@ impl Query {
                 });
             }
         }
+        // Elimina términos repetidos o implicados por otros (p. ej. "a a a" → "a",
+        // "note notepad" → "notepad"). Evita que consultas patológicas
+        // como "a a a ... ×2000" bloqueen el motor.
+        q.terms = needed_terms(&q.terms);
+
         if q.is_empty() {
             return Err("La consulta está vacía. Escribe al menos una palabra o un filtro (por ejemplo ext:pdf).".into());
         }
         Ok(q)
     }
+}
+
+/// Elimina términos repetidos o implicados por otros términos.
+/// Un término implicado es un duplicado o está contenido en otro término (sin prefijo *).
+fn needed_terms(terms: &[Term]) -> Vec<Term> {
+    let implied = |i: usize, t: &Term| {
+        terms.iter().enumerate().any(|(j, o)| {
+            j != i
+                && if o.needle == t.needle {
+                    j < i
+                } else {
+                    !t.needle.starts_with('*') && o.needle.contains(&t.needle)
+                }
+        })
+    };
+    terms
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| *i == 0 || !implied(*i, t))
+        .map(|(_, t)| t.clone())
+        .collect()
 }
 
 fn tokenize(input: &str, split_plain: bool) -> Result<Vec<(String, bool)>, String> {
