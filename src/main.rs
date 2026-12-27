@@ -7,6 +7,7 @@
 mod bench;
 mod cli;
 mod config;
+mod content;
 mod extract;
 mod gui;
 mod index;

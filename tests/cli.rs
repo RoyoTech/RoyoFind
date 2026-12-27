@@ -152,7 +152,7 @@ fn consultas_y_salidas() {
     // Errores de uso: exit 2, stdout limpio, mensaje en español
     for args in [
         vec!["--opcion-rara", "x"],
-        vec!["--texto", "hola"],
+        vec!["--texto-sin-espacio", "hola"],
         vec!["--exacto", "--difuso", "x"],
         vec!["\"comilla sin cerrar"],
         vec![""],
