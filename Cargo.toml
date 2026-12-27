@@ -49,20 +49,20 @@ windows-sys = { version = "0.61", features = [
 ] }
 ctrlc = "3.4"
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
-windows = { version = "0.62", optional = true, features = [
+windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]
 tempfile = "3"
-
-[features]
-apps = ["dep:windows"]
 
 [profile.release]
 lto = "thin"

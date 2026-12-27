@@ -18,6 +18,7 @@ mod platform;
 mod query;
 mod search;
 mod shell;
+mod shortcuts;
 mod walk;
 mod watch;
 
