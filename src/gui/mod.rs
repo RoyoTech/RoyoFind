@@ -136,9 +136,32 @@ impl RoyoApp {
         let hotkey_ctx = cc.egui_ctx.clone();
         let launch_sc = {
             use crate::shortcuts::ShortcutCatalog;
-            crate::shortcuts::shortcut_catalog()
-                .shortcut_for(crate::shortcuts::LAUNCH_SHORTCUT_ID)
-                .unwrap_or_else(crate::shortcuts::Shortcut::none)
+            let cat = crate::shortcuts::shortcut_catalog();
+            if let Some(sc) = cat.shortcut_for(crate::shortcuts::LAUNCH_SHORTCUT_ID) {
+                sc
+            } else {
+                // Por defecto: Ctrl+Alt+F salvo que el usuario lo desactive con `launch_search = none`.
+                let path = crate::shortcuts::shortcuts_path();
+                let disabled = std::fs::read_to_string(&path).is_ok_and(|text| {
+                    text.lines().any(|l| {
+                        let t = l.trim();
+                        if let Some((k, v)) = t.split_once('=') {
+                            k.trim() == crate::shortcuts::LAUNCH_SHORTCUT_ID
+                                && v.trim().eq_ignore_ascii_case("none")
+                        } else {
+                            false
+                        }
+                    })
+                });
+                if disabled {
+                    crate::shortcuts::Shortcut::none()
+                } else {
+                    crate::shortcuts::Shortcut {
+                        mods: crate::shortcuts::MOD_CONTROL | crate::shortcuts::MOD_ALT,
+                        vk: b'F' as u32,
+                    }
+                }
+            }
         };
         let hotkey = crate::shortcuts::start_hotkey_listener(launch_sc, move || {
             let _ = hotkey_tx.send(());
@@ -1144,6 +1167,7 @@ impl eframe::App for RoyoApp {
             self.installed_apps = list;
         }
         if self.hotkey_rx.try_recv().is_ok() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             self.focus_search = true;
@@ -1225,9 +1249,14 @@ impl eframe::App for RoyoApp {
 }
 
 pub fn run() -> i32 {
+    run_with_visibility(true)
+}
+
+pub fn run_with_visibility(start_visible: bool) -> i32 {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("RoyoFind")
+            .with_visible(start_visible)
             .with_inner_size([960.0, 640.0])
             .with_min_inner_size([860.0, 560.0]),
         ..Default::default()

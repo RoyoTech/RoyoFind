@@ -43,6 +43,8 @@ fn main() {
         .collect();
     let code = if args.is_empty() {
         gui::run()
+    } else if args.len() == 1 && (args[0] == "--oculto" || args[0] == "--hidden") {
+        gui::run_with_visibility(false)
     } else {
         cli::run(args)
     };

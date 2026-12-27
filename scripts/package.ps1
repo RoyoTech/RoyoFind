@@ -1,13 +1,13 @@
 ﻿<#
-  Empaqueta RoyoFind v1.1.0 como portable de Windows x64 (AC-16).
+  Empaqueta RoyoFind v1.2.0 como portable de Windows x64 (AC-16).
 
   Uso:
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 [-SkipBuild]
 
   Comprueba que el toolchain es x86_64-pc-windows-msvc y que Cargo.toml está en la
-  versión 1.1.0, compila en release con Cargo.lock bloqueado, prepara un staging
+  versión 1.2.0, compila en release con Cargo.lock bloqueado, prepara un staging
   limpio en dist\ (ignorado por git), comprime SOLO busca.exe y LEEME.txt en la raíz
-  de RoyoFind-v1.1.0-win64.zip, reextrae el zip para verificarlo e imprime su SHA256.
+  de RoyoFind-v1.2.0-win64.zip, reextrae el zip para verificarlo e imprime su SHA256.
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$expectedVersion = '1.1.0'
+$expectedVersion = '1.2.0'
 $expectedTarget  = 'x86_64-pc-windows-msvc'
 $root      = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $zipName   = "RoyoFind-v$expectedVersion-win64.zip"
@@ -52,7 +52,7 @@ try {
         Fail "Target no soportado: $hostTarget (se requiere $expectedTarget)."
     }
 
-    # 2. Versión 1.1.0 declarada en Cargo.toml.
+    # 2. Versión 1.2.0 declarada en Cargo.toml.
     $cargoToml = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'Cargo.toml')
     $mv = [regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')
     if (-not $mv.Success) { Fail 'Cargo.toml no declara la versión del paquete.' }

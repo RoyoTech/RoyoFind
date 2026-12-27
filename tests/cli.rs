@@ -180,7 +180,7 @@ fn consultas_y_salidas() {
     let out = env.stdout(&["--ayuda"]);
     assert!(out.contains("RoyoFind"));
     let out = env.stdout(&["--version"]);
-    assert!(out.contains("1.0.0"));
+    assert!(out.contains(env!("CARGO_PKG_VERSION")));
 }
 
 #[test]

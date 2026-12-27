@@ -1,8 +1,12 @@
-﻿RoyoFind 1.1.0 — buscador de archivos, contenido y lanzador para Windows
+﻿RoyoFind 1.2.0 — buscador de archivos, contenido y lanzador para Windows
 ========================================================================
 
-DESCARGA OFICIAL:
-https://github.com/RoyoTech/RoyoFind/releases/download/v1.1.0/RoyoFind-v1.1.0-win64.zip
+INSTALACIÓN RÁPIDA (con Ctrl+Alt+F listo siempre y acceso para actualizar):
+En PowerShell:
+  irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
+
+DESCARGA PORTABLE:
+https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip
 Descomprime el archivo y haz doble clic en busca.exe.
 
 SI WINDOWS TE MUESTRA «Windows protegió tu PC»:
@@ -17,8 +21,12 @@ RoyoFind encuentra archivos por nombre y dentro de documentos (PDF, Office,
 TXT, MD, etc.), y lanza aplicaciones del Menú de Inicio sin usar Windows Search,
 sin nube, sin red y sin instalar nada más.
 
-NOVEDADES EN v1.1.0
+NOVEDADES EN v1.2.0
 -------------------
+- Atajo global Ctrl+Alt+F activo por defecto (desactivable con launch_search = none)
+  y modo silencioso (busca.exe --oculto) para arranque con Windows.
+- Instalador, actualizador desde GitHub Releases y desinstalador sin administrador
+  (scripts/install.ps1, update.ps1, uninstall.ps1).
 - Índice compacto v2 con migración automática desde v1 al abrir.
   (Para 500.000 registros baja de ~90 MB a ~34 MB y reduce la RAM a la mitad.)
 - Búsqueda en contenido documental integrada en la ventana (casilla «Contenido»)

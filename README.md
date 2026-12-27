@@ -4,11 +4,25 @@ Buscador de archivos, contenido documental y lanzador rápido nativo para Window
 
 La interfaz está pensada para que cualquier persona pueda usarla sin consola: se abre una ventana (o se invoca con un atajo global opcional), se escribe y se abre el archivo, documento o aplicación al instante.
 
-## Descarga gratuita para Windows — sin instalar nada
+## Instalación rápida desde GitHub (sin admin, `Ctrl+Alt+F` listo siempre)
 
-### 👉 [Descarga RoyoFind v1.1.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.1.0/RoyoFind-v1.1.0-win64.zip)
+En PowerShell (Windows 10/11, 64 bits):
 
-1. Haz clic en el enlace de arriba para descargar `RoyoFind-v1.1.0-win64.zip`.
+```powershell
+irm https://raw.githubusercontent.com/RoyoTech/RoyoFind/main/scripts/install.ps1 | iex
+```
+
+Esto instala `busca.exe` en `%LOCALAPPDATA%\Programs\RoyoFind\`, añade accesos directos en el Menú de Inicio (**RoyoFind**, **Actualizar RoyoFind**, **Desinstalar RoyoFind**) y activa el arranque silencioso (`busca.exe --oculto`) para que **`Ctrl+Alt+F`** funcione desde cualquier ventana sin abrir nada a mano.
+
+- Para actualizar después: abre **Actualizar RoyoFind** en el Menú de Inicio (descarga el último Release de GitHub con backup de rollback).
+- Para desinstalar: abre **Desinstalar RoyoFind** en el Menú de Inicio.
+- Para cambiar o desactivar el atajo: edita `%APPDATA%\RoyoFind\shortcuts.txt` (`launch_search = Ctrl+Alt+F` o `launch_search = none`).
+
+## Descarga portable (sin instalar nada)
+
+### 👉 [Descarga RoyoFind v1.2.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip)
+
+1. Haz clic en el enlace de arriba para descargar `RoyoFind-v1.2.0-win64.zip`.
 2. Descomprime el archivo en cualquier carpeta (por ejemplo `%LOCALAPPDATA%\Programs\RoyoFind\`).
 3. Haz doble clic en `busca.exe`. La primera vez prepara el índice automáticamente; después busca al instante y se mantiene actualizado solo.
 
@@ -23,16 +37,17 @@ Solo la primera vez:
 2. Pulsa **«Ejecutar de todas formas»**.
 3. Si Windows pregunta por permisos, pulsa **Sí**.
 
-Enlace directo: https://github.com/RoyoTech/RoyoFind/releases/download/v1.1.0/RoyoFind-v1.1.0-win64.zip
+Enlace directo: https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.0/RoyoFind-v1.2.0-win64.zip
 
-## Qué incluye v1.1.0
+## Qué incluye v1.2.0
 
 - **Búsqueda instantánea de nombres** con índice compacto propio **`names.idx` v2** (mmap solo lectura, escritura atómica, CRC y migración automática `v1 → v2`).
 - **Tolerante a tildes, `ñ` y mayúsculas** (plegado Unicode NFKD preservando byte a byte la ruta original en WTF-8).
 - **Filtros avanzados**: `ext:pdf,docx`, `-ext:tmp`, `tamano:>1mb` / `tamaño:>1mb`, `fecha:>2026-01-01`, `ruta:Proyectos`, frases entre comillas (`"informe 2024"`), `--exacto` y `--difuso`.
 - **Búsqueda en contenido documental** (Tantivy + extracción aislada en proceso hijo con `FILE_FLAG_OPEN_NO_RECALL` para PDF, DOC, XLS, PPT, DOCX, XLSX, PPTX, TXT, MD, etc.), disponible tanto por CLI (`busca --texto`) como en la GUI (checkbox **`Contenido`** de carga perezosa con snippets reales).
 - **Lanzador rápido de aplicaciones** del Menú de Inicio (`.lnk`, sin seguir symlinks/junctions) integrado en la GUI como barra `Apps:` al buscar.
-- **Atajo global opcional y reversible**: configurable en `%APPDATA%\RoyoFind\shortcuts.txt` (p. ej. `launch_search = Ctrl+Alt+F`).
+- **Atajo global activo por defecto (`Ctrl+Alt+F`)** y modo silencioso **`busca.exe --oculto`**: configurable/desactivable en `%APPDATA%\RoyoFind\shortcuts.txt` (`launch_search = none`).
+- **Instalador, actualizador y desinstalador de usuario** en `scripts/` (`install.ps1`, `update.ps1`, `uninstall.ps1`).
 - **Daemon residente opcional** (`busca --daemon`) sobre named pipe local (`\\.\pipe\royofind`).
 - **Frescura en vivo**: watcher con debounce (~500 ms), overlay *delta* atómico y compactación automática a v2.
 - **Seguridad con la nube**: indexa los nombres de OneDrive/Dropbox, pero nunca abre ni hidrata placeholders al extraer contenido y pide confirmación antes de abrirlos.
@@ -103,7 +118,7 @@ Códigos de salida: `0` éxito / con resultados · `1` sin coincidencias · `2` 
 | [`docs/UI.md`](docs/UI.md) | Especificación de la ventana de búsqueda |
 | [`docs/bench/v1.md`](docs/bench/v1.md) | Línea base v1 de rendimiento reproducible |
 | [`docs/qa-v1.md`](docs/qa-v1.md) | Matriz histórica AC-1..AC-17 del MVP v1 |
-| [`LEEME.txt`](LEEME.txt) | Léeme incluido dentro del zip portable `RoyoFind-v1.1.0-win64.zip` |
+| [`LEEME.txt`](LEEME.txt) | Léeme incluido dentro del zip portable `RoyoFind-v1.2.0-win64.zip` |
 
 ## Visión estratégica
 
