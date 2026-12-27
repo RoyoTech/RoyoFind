@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 #![allow(dead_code)]
 
+mod apps;
 mod bench;
 mod cli;
 mod config;
@@ -17,6 +18,7 @@ mod platform;
 mod query;
 mod search;
 mod shell;
+mod shortcuts;
 mod walk;
 mod watch;
 
