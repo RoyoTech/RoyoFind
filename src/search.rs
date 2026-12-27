@@ -286,12 +286,6 @@ fn scan_phase<'a>(
                     }
                 }
             }
-            if let Some(k) = limit {
-                if local.len() > k {
-                    local.sort_by(cmp_hits);
-                    local.truncate(k);
-                }
-            }
             (local, count)
         })
         .collect();
@@ -325,9 +319,17 @@ fn scan_phase<'a>(
         }
         hits.append(&mut local);
     }
-    hits.sort_by(cmp_hits);
+    // Top-K acotado: particionar sin ordenar todo, luego ordenar solo el corte.
+    // Evita ordenar millones de hits en consultas amplias (p. ej. "file" sobre 1.5M).
     if let Some(k) = limit {
-        hits.truncate(k);
+        let len = hits.len();
+        if len > k {
+            hits.select_nth_unstable_by(k - 1, cmp_hits);
+            hits.truncate(k);
+        }
+        hits.sort_by(cmp_hits);
+    } else {
+        hits.sort_by(cmp_hits);
     }
     (hits, total)
 }

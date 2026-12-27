@@ -583,6 +583,30 @@ fn parser_exacto_y_fechas() {
     assert!(q.terms[0].phrase);
 }
 
+// Deduplicación de términos implicados (needed_terms).
+#[test]
+fn needed_terms_elimina_repetidos_e_implicados() {
+    // Duplicados: solo se queda el primero.
+    let q = Query::parse_text("a a a", false, false).unwrap();
+    assert_eq!(q.terms.len(), 1);
+    assert_eq!(q.terms[0].needle, "a");
+
+    // Término contenido en otro: se elimina el contenido.
+    let q = Query::parse_text("notepad note", false, false).unwrap();
+    assert_eq!(q.terms.len(), 1);
+    assert_eq!(q.terms[0].needle, "notepad");
+
+    // Combinación: duplicados + implicados.
+    let q = Query::parse_text("informe informe PL0001 PL0001", false, false).unwrap();
+    assert_eq!(q.terms.len(), 2);
+    assert_eq!(q.terms[0].needle, "informe");
+    assert_eq!(q.terms[1].needle, "pl0001");
+
+    // Términos que no se implican entre sí se conservan todos.
+    let q = Query::parse_text("informe presupuesto contrato", false, false).unwrap();
+    assert_eq!(q.terms.len(), 3);
+}
+
 // ---------------------------------------------------------------------------
 // Motor: ranking, filtros, JSON v1 y fuzzy
 // ---------------------------------------------------------------------------
