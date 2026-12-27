@@ -3,7 +3,7 @@
 **/*.rs.bk
 *.pdb
 
-# Estado local de Pi Engineering Team (worktrees de trabajo)
+# Worktrees y runs locales de desarrollo (no versionar)
 /.pi/engineering-team/worktrees/
 /.pi/engineering-team/runs/
 
