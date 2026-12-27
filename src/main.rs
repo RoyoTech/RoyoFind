@@ -7,6 +7,7 @@
 mod bench;
 mod cli;
 mod config;
+mod extract;
 mod gui;
 mod index;
 mod platform;
@@ -20,6 +21,12 @@ mod watch;
 mod tests;
 
 fn main() {
+    // Punto de entrada del proceso hijo de extracción aislada (--extract-file <ruta>).
+    // Se resuelve antes de cualquier otra cosa: el hijo extrae el texto del documento
+    // y sale, sin tocar el motor de nombres ni la GUI.
+    if extract::serve_extract() {
+        return;
+    }
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|a| platform::display_string(&a))
