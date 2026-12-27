@@ -6,9 +6,9 @@ La interfaz está pensada para que cualquier persona del equipo pueda usarla sin
 
 ## Descarga gratuita para Windows — sin instalar nada
 
-### 👉 [Descarga RoyoFind v1.0.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip)
+### 👉 [Descarga RoyoFind v1.1.0 aquí](https://github.com/RoyoTech/RoyoFind/releases/download/v1.1.0/RoyoFind-v1.1.0-win64.zip)
 
-1. Haz clic en el enlace de arriba para descargar el archivo `RoyoFind-v1.0.0-win64.zip`.
+1. Haz clic en el enlace de arriba para descargar el archivo `RoyoFind-v1.1.0-win64.zip`.
 2. Ábrelo (descomprimir) en cualquier carpeta.
 3. Haz doble clic en `busca.exe`. ¡Ya está! La primera vez tardará un momento en preparar el índice; después solo tienes que escribir lo que buscas y abrir el archivo con doble clic.
 
@@ -26,7 +26,7 @@ Para abrirlo, solo la primera vez:
 
 A partir de ahí, ya podrás abrir RoyoFind con doble clic como siempre, sin avisos.
 
-El enlace directo es: https://github.com/RoyoTech/RoyoFind/releases/download/v1.0.0/RoyoFind-v1.0.0-win64.zip
+El enlace directo es: https://github.com/RoyoTech/RoyoFind/releases/download/v1.1.0/RoyoFind-v1.1.0-win64.zip
 
 ## Así se ve RoyoFind y cómo se busca
 
@@ -49,7 +49,7 @@ Por ejemplo, si escribes `PL0001`, el archivo aparece al momento en la lista:
 
 ## Estado
 
-**v1.0.0 — F1–F5 integradas en `main` (índice compacto v2, búsqueda de nombres, CLI, watcher, GUI y base de contenido documental).**
+**v1.1.0 — F1–F5 integradas en `main` (índice compacto v2 con migración automática v1→v2, búsqueda de nombres y contenido en GUI, lanzador rápido de apps, atajo global opcional, CLI, daemon y watcher).**
 Ver [`docs/PLAN.md`](docs/PLAN.md) para la visión, fases y decisiones técnicas.
 
 | Documento | Contenido |
@@ -62,7 +62,7 @@ Ver [`docs/PLAN.md`](docs/PLAN.md) para la visión, fases y decisiones técnicas
 | [`docs/issues/001-mvp-nombres.md`](docs/issues/001-mvp-nombres.md) | Copia versionada del issue #1 (sustituido por la rev. 4) |
 | [`docs/qa-v1.md`](docs/qa-v1.md) | Matriz AC-1..AC-17 con la evidencia obtenida y limitaciones conocidas |
 | [`docs/bench/v1.md`](docs/bench/v1.md) | Informe de rendimiento reproducible (AC-4/AC-14) y huella del paquete portable |
-| [`LEEME.txt`](LEEME.txt) | Léeme del paquete portable `RoyoFind-v1.0.0-win64.zip` |
+| [`LEEME.txt`](LEEME.txt) | Léeme del paquete portable `RoyoFind-v1.1.0-win64.zip` |
 
 ## Paquete portable (Windows x64)
 
@@ -70,7 +70,7 @@ Ver [`docs/PLAN.md`](docs/PLAN.md) para la visión, fases y decisiones técnicas
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 ```
 
-Genera `RoyoFind-v1.0.0-win64.zip` en la raíz del repositorio con **solo** `busca.exe`
+Genera `RoyoFind-v1.1.0-win64.zip` en la raíz del repositorio con **solo** `busca.exe`
 (CRT estático: no requiere Rust ni redistribuible VC++) y `LEEME.txt`, comprueba la
 lista exacta de entradas, los SHA256 e imprime la huella del zip. El artefacto y el
 staging `dist\` están ignorados por git: se regeneran con el script.
