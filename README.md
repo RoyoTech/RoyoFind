@@ -38,6 +38,10 @@ Solo la primera vez:
 
 Enlace directo: https://github.com/RoyoTech/RoyoFind/releases/download/v1.2.2/RoyoFind-v1.2.2-win64.zip
 
+## Cómo funciona (en 4 pasos)
+
+![Cómo funciona RoyoFind — infografía de 4 pasos](docs/img/royofind-infografia.png)
+
 ## Qué incluye v1.2.2
 
 - **Búsqueda instantánea de nombres** con índice compacto propio **`names.idx` v2** (mmap solo lectura, escritura atómica, CRC y migración automática `v1 → v2`).
