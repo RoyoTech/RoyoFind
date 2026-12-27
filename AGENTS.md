@@ -7,7 +7,7 @@ Buscador de archivos nativo para Windows en Rust. Un solo crate (`royofind`) y u
 - Sin argumentos: abre la GUI (egui/eframe).
 - Con argumentos: CLI (`busca indexar`, `busca <consulta>`, `busca vigilar`, `busca estado`, `busca bench`, y en fase 2 `busca --texto`).
 
-El plan vigente y las decisiones técnicas están en [`docs/PLAN.md`](docs/PLAN.md). La especificación de la ventana está en [`docs/UI.md`](docs/UI.md). Si una decisión cambia, se actualiza el plan; no se contradice en silencio.
+El plan técnico del núcleo está en [`docs/PLAN.md`](docs/PLAN.md); la visión integral y el marco de principios (II / POI / DOI / ACA) están en [`docs/VISION.md`](docs/VISION.md) y [`docs/PRINCIPIOS.md`](docs/PRINCIPIOS.md); el orden de evolución está en [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md). La especificación de la ventana está en [`docs/UI.md`](docs/UI.md). Si una decisión cambia, se actualiza el plan y se registra un ADR en [`docs/adr/`](docs/adr/); no se contradice en silencio.
 
 ## Entorno y verificación
 
@@ -37,9 +37,9 @@ El plan vigente y las decisiones técnicas están en [`docs/PLAN.md`](docs/PLAN.
 
 ## Alcance por misión
 
-- **Misión 1 (issue #1):** F0–F2 del plan: esqueleto, índice de nombres, CLI, watcher y GUI mínima. No incluye búsqueda de contenido/PDF/Tantivy ni OCR.
-- **Misión 2 (issue posterior):** F3: Tantivy, extractores PDF/TXT/MD/DOCX, snippets, sync incremental.
-- **F4:** solo con necesidad demostrada.
+- **Misión 1 (issue #1 / #3, v1.0.0):** F0–F2 del plan: esqueleto, índice de nombres, CLI, watcher y GUI mínima. Entregada; pendiente de QA independiente y prueba en Windows limpio.
+- **Evolución vigente:** la fuente de verdad del trabajo son los **Issues de GitHub** derivados de [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) (F0–F6), ejecutados con `pi-engineering-team`, PRs y QA independiente. F1 sustituye el alcance anterior de F3 (extracción aislada multiformato + Tantivy + manifest robusto).
+- **F4 y capacidades opt-in:** solo con necesidad demostrada, contrato ACA independiente y reversión verificable; las que modifiquen Windows requieren activación explícita ([`docs/adr/0003-elevacion-y-reversion.md`](docs/adr/0003-elevacion-y-reversion.md)).
 
 ## Verificación y datos
 

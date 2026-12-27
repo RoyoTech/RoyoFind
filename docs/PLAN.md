@@ -1,9 +1,11 @@
-# RoyoFind — Plan de construcción (rev. 3)
+# RoyoFind — Plan de construcción (rev. 4)
 
-**Fecha:** 2026-12-22  
-**Estado:** plan consensuado; misión 1 lista para arrancar con Pi Engineering Team (issue #1).  
+**Fecha:** 2026-12-22 (rev. 3) · 2026-12-27 (rev. 4)  
+**Estado:** plan de arquitectura y verificación del núcleo v1.0.0; **el horizonte estratégico vigente está en [`VISION.md`](VISION.md)**, la secuencia de trabajo en [`HOJA-DE-RUTA.md`](HOJA-DE-RUTA.md) y el marco rector en [`PRINCIPIOS.md`](PRINCIPIOS.md). La auditoría que motiva la revisión está en [`AUDITORIA-WINRUST.md`](AUDITORIA-WINRUST.md).  
 **Carril:** I1 (reversible; el índice se borra y regenera).  
 **Repositorio:** `https://github.com/RoyoTech/RoyoFind` (público).
+
+> **Nota de continuidad (rev. 4):** las decisiones 1–9 de la §3 y las invariantes de `AGENTS.md` siguen vigentes para el núcleo. Las decisiones 10–11 y el alcance F3/F4 se revisan según la nueva visión integral, con trazabilidad en [`docs/adr/`](adr/) y en los Issues de la hoja de ruta. Ninguna revisión contradice en silencio este plan: los cambios se registran aquí y en los ADR.
 
 ---
 
@@ -23,7 +25,7 @@ RoyoFind es un buscador de archivos nativo para Windows escrito en Rust. Debe pe
 - OCR de PDF escaneados.
 - Búsqueda semántica/vectores.
 - Indexar contenido de binarios, archivos comprimidos o unidades de red.
-- MFT/USN Journal en crudo, GUI avanzada, instalador firmado.
+- MFT/USN Journal en crudo, GUI avanzada, instalador firmado **en el núcleo v1** (revisado en rev. 4: USN *unprivileged* y MFT de solo lectura pasan a capacidades opt-in F5/F6 con evidencia y sin elevación por defecto; ver [`HOJA-DE-RUTA.md`](HOJA-DE-RUTA.md)).
 - Despliegue en VPS Linux: el runtime real es un PC Windows; `busca.exe` es un binario MSVC y se prueba contra `C:` real.
 
 ---
@@ -60,7 +62,7 @@ Medido el 2026-12-22 sobre el equipo de desarrollo (Windows 11 x86_64, 16 CPU l�
 7. **Búsqueda de nombres:** los términos posicionales deben aparecer todos en el **nombre base** (no en la ruta completa); `ruta:` busca en la ruta plegada. Frases entre comillas = subcadena contigua. Scan con `memchr::memmem`, paralelo por bloques si el volumen lo justifica; top-K con heap; ranking determinista (exacto > prefijo > límite de palabra > posición > longitud > mtime ↓ > ruta). Fuzzy con `nucleo-matcher` solo con `--difuso` o si el literal da 0 resultados.
 8. **Filtros:** `ext:pdf,docx`, `-ext:tmp`, `tamano:>1mb`, `fecha:>2026-01-01`, `ruta:...`, frases, `--exacto`. Salida: tabla en TTY, rutas puras si no es TTY, `--json` con esquema estable, exit 0/1/2.
 9. **Frescura:** `busca vigilar` hace reconciliación inicial completa y luego usa `notify` (ReadDirectoryChangesW) con debounce ~500 ms. Los eventos se acumulan como conjunto de rutas afectadas y, al cerrar cada ventana, se resuelve el estado real de cada ruta (upsert/remove): rename, duplicados y desorden convergen; rename de directorio dispara rescan del subárbol; overflow dispara reconciliación completa. Lock exclusivo de escritor; snapshot atómico.
-10. **Contenido (fase 2):** Tantivy con `path` STRING indexado+stored, `body` TEXT con tokenizer custom (Simple + LowerCaser + AsciiFoldingFilter) y docstore comprimido para snippets; `mtime`/`size` stored. Sync incremental desde `names.idx` contra `content.manifest` (path, mtime, size): `delete_term(path)` + `add_document` por lotes, commit y manifiesto atómico. PDF con `pdf-extract` envuelto en `catch_unwind`, fallback opcional a `pdftotext` si existe, DOCX con zip + XML. Sharing violations se tratan como transitorias, no como borrado.
+10. **Contenido (fase 2, revisada en rev. 4):** Tantivy con `path` STRING indexado+stored, `body` TEXT y docstore comprimido para snippets con **caso original**; `content.manifest` con `FileIdInfo` + `ChangeTime` + USN por archivo (no solo path/mtime/size) y sync incremental por lotes. Extracción **en proceso hijo aislado con timeout** sobre un adapter de `winrust-common::extract` (TXT/UTF-8/UTF-16/ANSI/CP1251, DOCX/XLSX/PPTX, PDF/Office legado vía IFilter con fallback), registrado en [`REUTILIZACION.md`](REUTILIZACION.md); tres estados: texto / sin texto / ilegible-reintenta; nunca falso negativo silencioso. Sharing violations se tratan como transitorias, no como borrado. Ver ADR-0002 y F1 de la hoja de ruta.
 11. **GUI:** `eframe`/`egui`, un solo binario; sin argumentos abre la ventana; con argumentos ejecuta la CLI. Especificación exacta en [`docs/UI.md`](UI.md) y mockup en [`docs/ui/mockup.png`](ui/mockup.png). En el MVP (misión 1) no se muestra el checkbox de búsqueda en contenido hasta que exista el motor F3.
 
 ---
@@ -124,8 +126,8 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 | **F0 — Esqueleto** | Repo, crate `royofind`/`busca`, verificación automatizada, walker base | Compila release MSVC; `scripts\verify.cmd` en verde; baseline de walk anotado |
 | **F1 — Motor de nombres + CLI** | `names.idx` mmap, parser, motor, filtros, fuzzy fallback, `--json`, `estado`, `bench` | p95 motor < 50 ms en caliente; CLI completo p95 < 150 ms; índice ≤ 200 MB para 500k; RSS < 200 MB; índice corrupto rechazado; tests WTF-8, rutas >260, junction, acentos, filtros, ranking; golden local 37/37 (verificación manual del owner, no en CI pública) |
 | **F2 — Frescura + GUI mínima (MVP, issue #1)** | `vigilar`, debounce/resolución por ruta, lock, snapshot atómico; GUI egui según `docs/UI.md`; primer arranque con indexación automática | Crear/renombrar/borrar visible en ≤ 2 s sin rebuild; 100 eventos aleatorios convergen; crash/restart no corrompe; GUI usable sin consola: buscar, ver resultados, abrir archivo/carpeta, filtros, estado del índice; QA de todos los AC del issue #1 |
-| **F3 — Contenido (issue posterior)** | Extractores, Tantivy, `content.manifest`, snippets, `--texto`, sync incremental, placeholders | `--texto` reproduce el set de 25 hits del oráculo local con snippet y línea en < 1 s en caliente; incremental solo reindexa cambiados; placeholders no se abren ni hidratan; QA de su issue |
-| **F4 — Opcional** | USN Journal/MFT, bandeja/autostart avanzado, índice de carpetas, OCR | Solo con necesidad demostrada; fuera de v1 |
+| **F3 — Contenido (F1 de la hoja de ruta)** | Adapter de extracción aislada multiformato, Tantivy, `content.manifest` robusto, snippets, `--texto`, sync incremental, placeholders | `--texto` reproduce el set de 25 hits del oráculo local con snippet y línea en < 1 s en caliente; 4 formatos Office/TXT + PDF; errores de extracción distinguibles de documentos sin texto; incremental solo reindexa cambiados; placeholders no se abren ni hidratan; QA de su issue |
+| **F4 — Opcional / evolución integral** | USN *unprivileged*, índice v2, motor residente de usuario, launcher, atajos, almacenamiento, utilidades | Solo con necesidad demostrada, capacidades ACA independientes y reversión verificable; ver [`HOJA-DE-RUTA.md`](HOJA-DE-RUTA.md) F3–F6 |
 
 **Corte de misión:** el issue #1 cubre F0–F2 (MVP usable por el equipo sin búsqueda en contenido). F3 se abre como issue posterior al aceptar el #1.
 
@@ -180,7 +182,8 @@ Perfil del usuario (sin AppData) + raíces extra configuradas
 - **Rev. 0 (owner):** borrador inicial (dos motores, fases F0–F4, cinco decisiones).
 - **Rev. 1 (borrador):** correcciones de estado real (repo propio, toolchain, ~520k archivos, AppData fuera, presupuestos de disco).
 - **Rev. 2 (consenso):** revisión GLM-5.3-flash; se incorporan atomicidad explícita, separación ruta original/plegada, walker Windows propio, watcher por resolución de estado, upsert Tantivy, share violations y justificación de USN Journal en F4; se rechazan afirmaciones basadas en lectura parcial.
-- **Rev. 3 (esta):** GUI para usuarios sin conocimientos técnicos, mockup de referencia, alcance de misión 1 (F0–F2) y preparación de issue #1 para Pi Engineering Team.
+- **Rev. 3:** GUI para usuarios sin conocimientos técnicos, mockup de referencia, alcance de misión 1 (F0–F2) y preparación de issue #1 para Pi Engineering Team
+- **Rev. 4 (esta):** alineación con la visión integral ([`VISION.md`](VISION.md)), marco II/POI/DOI/ACA ([`PRINCIPIOS.md`](PRINCIPIOS.md)), hallazgos de la auditoría de WinRust ([`AUDITORIA-WINRUST.md`](AUDITORIA-WINRUST.md)) y hoja de ruta por capacidades ([`HOJA-DE-RUTA.md`](HOJA-DE-RUTA.md)); decisión 10 revisada (extracción aislada y manifest robusto) y F4 reconsiderado sin romper las invariantes del núcleo.
 
 ---
 

@@ -1,6 +1,6 @@
 # RoyoFind
 
-Buscador de archivos nativo para Windows escrito en Rust. Indexa nombres de archivo y, en una fase posterior, contenido de documentos (PDF, TXT, Markdown y DOCX), sin depender de Windows Search ni de servicios externos.
+Buscador de archivos nativo para Windows escrito en Rust. Indexa nombres de archivo y evoluciona hacia una plataforma modular de productividad (búsqueda en contenido, lanzador, atajos, almacenamiento y utilidades), sin depender de Windows Search ni de servicios externos.
 
 La interfaz está pensada para que cualquier persona del equipo pueda usarla sin consola: se abre una ventana, se escribe y se abre el resultado.
 
@@ -54,7 +54,13 @@ Implementadas las fases F0–F2 de [`docs/PLAN.md`](docs/PLAN.md): índice de no
 
 | Documento | Contenido |
 |---|---|
-| [`docs/PLAN.md`](docs/PLAN.md) | Plan técnico consensuado (rev. 3): alcance, arquitectura, fases, puertas y riesgos |
+| [`docs/VISION.md`](docs/VISION.md) | Visión estratégica integral y límites de arquitectura (rev. 1) |
+| [`docs/PRINCIPIOS.md`](docs/PRINCIPIOS.md) | Marco rector: II, POI, DOI y ACA |
+| [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) | Hoja de ruta progresiva F0–F6 con criterios de aceptación |
+| [`docs/AUDITORIA-WINRUST.md`](docs/AUDITORIA-WINRUST.md) | Auditoría técnica de WinRust y mapa de reutilización |
+| [`docs/REUTILIZACION.md`](docs/REUTILIZACION.md) | Procedencia, licencias y atribuciones del código reutilizado |
+| [`docs/adr/`](docs/adr/) | Decisiones arquitectónicas registradas (ADR-0001..0004) |
+| [`docs/PLAN.md`](docs/PLAN.md) | Plan técnico del núcleo (rev. 4): alcance, arquitectura, fases, puertas y riesgos |
 | [`docs/UI.md`](docs/UI.md) | Especificación de la ventana de búsqueda, estados y recorrido manual |
 | [`docs/ui/mockup.png`](docs/ui/mockup.png) | Mockup visual de referencia |
 | [`docs/handoffs/2026-12-22-inicio-royofind-handoff.md`](docs/handoffs/2026-12-22-inicio-royofind-handoff.md) | Traspaso de la sesión de planificación a la sesión de construcción |
